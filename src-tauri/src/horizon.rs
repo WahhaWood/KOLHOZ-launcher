@@ -738,9 +738,15 @@ fn client_version(client: &update::Release, base: &str, emit: &Emit) -> Result<S
     let same = |k: &&Value| k["sha256"] == client.sha256.as_str() && k["base"] == base;
     if let Some(tag) = kept.as_ref().filter(same).and_then(|k| k["tag"].as_str()) {
         if is_installed(tag) {
-            write_build_info(client, tag)?;
-            emit("log", Value::String(format!("Сборка WCraft уже стоит: {tag}")));
-            return Ok(tag.to_string());
+            if !client.native_bundle {
+                write_build_info(client, tag)?;
+            }
+            if !client.native_bundle || (prepared_dir(tag).is_some()
+                && check_native_client(&home().join("versions").join(tag), client, base).is_ok())
+            {
+                emit("log", Value::String(format!("Сборка WCraft уже стоит: {tag}")));
+                return Ok(tag.to_string());
+            }
         }
     }
     emit("step", Value::String("Скачиваю сборку WCraft с модами".into()));
@@ -751,16 +757,121 @@ fn client_version(client: &update::Release, base: &str, emit: &Emit) -> Result<S
         check_cancel()?;
         emit("progress", Value::Null);
         emit("step", Value::String("Устанавливаю сборку WCraft".into()));
-        json_task(&["import-build", path, "--version", base, "--trust-unsigned"])
+        if client.native_bundle {
+            install_native_client(&file, client, base)
+        } else {
+            let imported = json_task(&["import-build", path, "--version", base, "--trust-unsigned"])?;
+            let tag = imported["imported"].as_str().ok_or("Сборка WCraft не установилась")?;
+            write_build_info(client, tag)?;
+            Ok(tag.to_owned())
+        }
     });
     emit("progress", Value::Null);
     let _ = std::fs::remove_file(&file);
-    let tag = result?["imported"].as_str().ok_or("Сборка WCraft не установилась")?.to_string();
+    let tag = result?;
     emit("log", Value::String(format!("Сборка WCraft установлена: {tag}")));
     let kept = json!({ "sha256": client.sha256, "base": base, "tag": tag });
     std::fs::write(&record, kept.to_string()).map_err(|e| e.to_string())?;
-    write_build_info(client, &tag)?;
     Ok(tag)
+}
+
+fn plain_name(name: &str) -> bool {
+    !matches!(name, "" | "." | "..")
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
+fn read_json(path: &Path) -> Option<Value> {
+    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
+fn check_native_client(dir: &Path, client: &update::Release, base: &str) -> Result<(), String> {
+    let invalid = "Неполная сборка WCraft с библиотеками Horizon SDK";
+    let receipt = read_json(&dir.join("native-mods.json")).ok_or(invalid)?;
+    let mods = receipt["mods"].as_array().ok_or(invalid)?;
+    let libraries = receipt["libraries"].as_array().ok_or(invalid)?;
+    let runtime = receipt["wcraft_runtime"].as_array().ok_or(invalid)?;
+    let program = if cfg!(windows) { "horizon-client.exe" } else { "horizon-client" };
+    if receipt["base"] != base || receipt["target"] != "client"
+        || !receipt["left_out"].as_array().is_none_or(Vec::is_empty)
+        || mods.len() != client.mods.len() || libraries.is_empty() || runtime.is_empty()
+        || !dir.join(program).is_file() || !dir.join("horizon-wasm-std.wasm").is_file()
+        || (cfg!(windows) && !["libgcc_s_seh-1.dll", "libwinpthread-1.dll"].iter().all(|name| dir.join(name).is_file()))
+    {
+        return Err(invalid.into());
+    }
+    for (listed, installed) in client.mods.iter().zip(mods) {
+        let id = installed["id"].as_str().filter(|id| plain_name(id)).ok_or(invalid)?;
+        if listed["id"] != id || listed["version"] != installed["version"]
+            || !dir.join("horizon-native-mods").join(id).join("horizon-mod.toml").is_file()
+            || !libraries.iter().any(|library| library["kind"] == "mod" && library["mod"] == id)
+        {
+            return Err(invalid.into());
+        }
+    }
+    for library in libraries {
+        let file = library["file"].as_str().filter(|name| plain_name(name)).ok_or(invalid)?;
+        if !dir.join(file).is_file() {
+            return Err(invalid.into());
+        }
+    }
+    for file in runtime {
+        let file = file.as_str().filter(|name| plain_name(name)).ok_or(invalid)?;
+        if !dir.join(file).is_file() {
+            return Err(invalid.into());
+        }
+    }
+    Ok(())
+}
+
+fn link_resources(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            link_resources(&entry.path(), &target)?;
+        } else if std::fs::hard_link(entry.path(), &target).is_err() {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+fn install_native_client(archive: &Path, client: &update::Release, base: &str) -> Result<String, String> {
+    let digest = &client.sha256;
+    if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Некорректный SHA-256 сборки WCraft".into());
+    }
+    let tag = format!("native-wcraft-{}", &digest[..16]);
+    let versions = home().join("versions");
+    let staging = versions.join(format!(".{tag}.partial"));
+    let target = versions.join(&tag);
+    let _ = std::fs::remove_dir_all(&staging);
+    let result = (|| {
+        let file = std::fs::File::open(archive).map_err(|e| e.to_string())?;
+        let mut zip = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+        for i in 0..zip.len() {
+            let entry = zip.by_index_raw(i).map_err(|e| e.to_string())?;
+            if entry.enclosed_name().is_none() || entry.is_symlink() {
+                return Err("Недопустимый путь в архиве WCraft".into());
+            }
+        }
+        zip.extract(&staging).map_err(|e| e.to_string())?;
+        check_native_client(&staging, client, base)?;
+        let resources = prepared_dir(base).ok_or("Ресурсы базовой версии Horizon не готовы")?;
+        let game = resources.file_name().ok_or("Некорректный путь к ресурсам Horizon")?;
+        link_resources(&resources, &staging.join(".local/horizon-client").join(game))
+            .map_err(|e| format!("Ресурсы сборки WCraft: {e}"))?;
+        check_cancel()?;
+        std::fs::write(staging.join(".installed"), "").map_err(|e| e.to_string())?;
+        if target.exists() {
+            std::fs::remove_dir_all(&target).map_err(|e| e.to_string())?;
+        }
+        std::fs::rename(&staging, &target).map_err(|e| e.to_string())?;
+        Ok(tag)
+    })();
+    let _ = std::fs::remove_dir_all(&staging);
+    result
 }
 
 /// `native-mods.json` beside the imported program: the game makes room for its mods' own image (the voice chat

@@ -45,6 +45,8 @@ pub struct Release {
     /// The mods compiled into a game program (`native-mods.json` `mods` of its build); none for a launcher build.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub native_bundle: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -310,6 +312,7 @@ mod tests {
             sha256: format!("{:x}", Sha256::digest(&archive)),
             size: archive.len() as u64,
             mods: Vec::new(),
+            native_bundle: false,
         };
         let mirror = |body: Vec<u8>, probe_delay| {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
