@@ -965,6 +965,45 @@ fn keep_server_listed(instance: &str, server: &str) -> Result<(), String> {
     std::fs::write(&marker, server).map_err(|e| e.to_string())
 }
 
+const EXTRAS_FILE: &str = "horizon-extras.txt";
+/// The Modrinth resource pack that connects glass, panes, bookshelves and sandstone (the game reads its Fusion files).
+const CONNECTED_PACK: &str = "mt-ct-d";
+
+/// `text` of `horizon-extras.txt` with `key:value` set: the line replaced, or added at the end.
+fn with_extra(text: &str, key: &str, value: &str) -> String {
+    let line = format!("{key}:{value}");
+    let mut found = false;
+    let mut lines: Vec<String> = text
+        .lines()
+        .map(|l| {
+            if l.split(':').next() == Some(key) {
+                found = true;
+                line.clone()
+            } else {
+                l.to_owned()
+            }
+        })
+        .collect();
+    if !found {
+        lines.push(line);
+    }
+    lines.join("\n") + "\n"
+}
+
+/// Once per instance, the first time it is played: dynamic lights on and the connected textures pack installed.
+/// What the player changes afterwards stays; a failed download is tried again next time.
+fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
+    let marker = config::data_dir().join(format!("defaults-v1-{instance}"));
+    if marker.exists() {
+        return Ok(());
+    }
+    let file = game_dir.join(EXTRAS_FILE);
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    std::fs::write(&file, with_extra(&text, "dynamicLights", "true")).map_err(|e| e.to_string())?;
+    crate::modrinth::install("resource", CONNECTED_PACK)?;
+    std::fs::write(&marker, "").map_err(|e| e.to_string())
+}
+
 /// Starts the game on our server and returns when it exits.
 pub fn play(slot: &Slot, emit: &Emit) -> Result<(), String> {
     let pack = config::pack();
@@ -999,9 +1038,12 @@ pub fn play(slot: &Slot, emit: &Emit) -> Result<(), String> {
     if let Err(e) = crate::skins::sync_into(&game_dir) {
         log(format!("Скины игроков не обновлены: {e}"));
     }
-    let _keeper = crate::skins::keep_synced(game_dir);
+    let _keeper = crate::skins::keep_synced(game_dir.clone());
     if let Err(e) = keep_server_listed(&pack.instance, &server) {
         log(format!("Список серверов не обновлён: {e}"));
+    }
+    if let Err(e) = first_run_defaults(&pack.instance, &game_dir) {
+        log(format!("Настройки по умолчанию не применены: {e}"));
     }
 
     let mut args = vec!["play", "--instance", &pack.instance, "--server", &server];
@@ -1045,6 +1087,13 @@ mod tests {
     /// the old one. Against an accounts service with a pack published by scripts/release-pack.sh, in a data folder
     /// kept between runs (each run downloads a version, ~1.5 GB):
     /// `WCRAFT_HOME=<dir> WCRAFT_AUTH_URL=http://127.0.0.1:<port> cargo test -- --ignored --nocapture setup_follows`
+    #[test]
+    fn sets_an_extra_once() {
+        assert_eq!(with_extra("", "dynamicLights", "true"), "dynamicLights:true\n");
+        assert_eq!(with_extra("fps:true\ndynamicLights:false\n", "dynamicLights", "true"), "fps:true\ndynamicLights:true\n");
+        assert_eq!(with_extra("fps:true", "dynamicLights", "true"), "fps:true\ndynamicLights:true\n");
+    }
+
     #[test]
     #[ignore]
     fn setup_follows_the_pack() {
