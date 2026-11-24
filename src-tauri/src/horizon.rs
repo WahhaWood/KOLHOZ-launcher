@@ -990,7 +990,7 @@ fn with_extra(text: &str, key: &str, value: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Once per instance, the first time it is played: dynamic lights on and the connected textures pack installed.
+/// Once per instance, the first time it is played: dynamic lights and smooth chat on and the connected textures pack installed.
 /// What the player changes afterwards stays; a failed download is tried again next time.
 fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
     let marker = config::data_dir().join(format!("defaults-v1-{instance}"));
@@ -999,7 +999,10 @@ fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
     }
     let file = game_dir.join(EXTRAS_FILE);
     let text = std::fs::read_to_string(&file).unwrap_or_default();
-    std::fs::write(&file, with_extra(&text, "dynamicLights", "true")).map_err(|e| e.to_string())?;
+    let text = with_extra(&text, "dynamicLights", "true");
+    // The game's own smooth chat: a new line slides in and fades in.
+    let text = with_extra(&text, "chatAnimation", "true");
+    std::fs::write(&file, text).map_err(|e| e.to_string())?;
     crate::modrinth::install("resource", CONNECTED_PACK)?;
     std::fs::write(&marker, "").map_err(|e| e.to_string())
 }
