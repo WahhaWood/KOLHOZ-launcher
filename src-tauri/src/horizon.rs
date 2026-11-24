@@ -992,7 +992,7 @@ fn with_extra(text: &str, key: &str, value: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Once per instance, the first time it is played: dynamic lights and smooth chat on, the eating animation pack and the connected textures pack installed.
+/// Once per instance, the first time it is played: dynamic lights, smooth chat, mouse tweaks and sorting on, the eating animation pack and the connected textures pack installed.
 /// What the player changes afterwards stays; a failed download is tried again next time.
 fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
     let marker = config::data_dir().join(format!("defaults-v1-{instance}"));
@@ -1004,6 +1004,10 @@ fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
     let text = with_extra(&text, "dynamicLights", "true");
     // The game's own smooth chat: a new line slides in and fades in.
     let text = with_extra(&text, "chatAnimation", "true");
+    // The game's own Mouse Tweaks drags and wheel, and inventory sorting (R, as Mouse Tricks had it).
+    let text = with_extra(&text, "mouseTweaks", "true");
+    let text = with_extra(&text, "sort", "true");
+    let text = with_extra(&text, "sortKey", "key.keyboard.r");
     std::fs::write(&file, text).map_err(|e| e.to_string())?;
     // Ours, built into the launcher (tools/build-eating-pack.py in the WCraft repo): needs no network.
     let eating = crate::shaders::add_pack("resource", "WCraft Eating Animation.zip", EATING_PACK)?;
