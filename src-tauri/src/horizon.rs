@@ -968,6 +968,8 @@ fn keep_server_listed(instance: &str, server: &str) -> Result<(), String> {
 const EXTRAS_FILE: &str = "horizon-extras.txt";
 /// The Modrinth resource pack that connects glass, panes, bookshelves and sandstone (the game reads its Fusion files).
 const CONNECTED_PACK: &str = "mt-ct-d";
+/// Eating and drinking frames for the vanilla foods, as a resource pack.
+const EATING_PACK: &[u8] = include_bytes!("../assets/wcraft-eating-animation.zip");
 
 /// `text` of `horizon-extras.txt` with `key:value` set: the line replaced, or added at the end.
 fn with_extra(text: &str, key: &str, value: &str) -> String {
@@ -990,7 +992,7 @@ fn with_extra(text: &str, key: &str, value: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Once per instance, the first time it is played: dynamic lights and smooth chat on and the connected textures pack installed.
+/// Once per instance, the first time it is played: dynamic lights and smooth chat on, the eating animation pack and the connected textures pack installed.
 /// What the player changes afterwards stays; a failed download is tried again next time.
 fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
     let marker = config::data_dir().join(format!("defaults-v1-{instance}"));
@@ -1003,6 +1005,9 @@ fn first_run_defaults(instance: &str, game_dir: &Path) -> Result<(), String> {
     // The game's own smooth chat: a new line slides in and fades in.
     let text = with_extra(&text, "chatAnimation", "true");
     std::fs::write(&file, text).map_err(|e| e.to_string())?;
+    // Ours, built into the launcher (tools/build-eating-pack.py in the WCraft repo): needs no network.
+    let eating = crate::shaders::add_pack("resource", "WCraft Eating Animation.zip", EATING_PACK)?;
+    crate::resources::set(&eating, true)?;
     crate::modrinth::install("resource", CONNECTED_PACK)?;
     std::fs::write(&marker, "").map_err(|e| e.to_string())
 }
