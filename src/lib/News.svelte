@@ -146,10 +146,14 @@
   .empty {
     color: var(--muted);
   }
+  /* A whole-pixel width: sized by its text, the right-aligned button's left edge fell on a fraction of a pixel and
+     WebKit drew stray pixels at its left corners. */
   .btn {
     align-self: flex-end;
+    width: 120px;
     height: 34px;
-    padding: 0 18px;
+    justify-content: center;
+    padding: 0;
     border: 0;
   }
 </style>
