@@ -23,8 +23,9 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
-<button class="scrim" aria-label="Закрыть" onclick={onclose}></button>
-<div class="sheet" role="dialog" aria-label="Что нового">
+<!-- Closes only by its own buttons or Escape: a click beside it is no "read". -->
+<div class="overlay">
+<div class="sheet" role="dialog" aria-modal="true" aria-label="Что нового">
   <header>
     <h2>Что нового</h2>
     <button class="x" aria-label="Закрыть" onclick={onclose}><Icon name="x" size={16} /></button>
@@ -54,23 +55,24 @@
 
   <button class="btn primary" onclick={onclose}>Понятно</button>
 </div>
+</div>
 
 <style>
-  .scrim {
+  /* Centred by grid, not by translate(-50%): an odd size would put the sheet on half pixels and blur its edges. */
+  .overlay {
     position: fixed;
     inset: 0;
     z-index: 40;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
     background: rgba(4, 7, 16, 0.6);
     backdrop-filter: blur(3px);
   }
   .sheet {
-    position: fixed;
-    z-index: 41;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: min(520px, calc(100vw - 32px));
-    max-height: calc(100vh - 48px);
+    width: min(520px, 100%);
+    max-height: 100%;
+    min-height: 0;
     padding: 18px;
     border-radius: 14px;
     background: var(--panel);
@@ -147,5 +149,8 @@
   }
   .btn {
     align-self: flex-end;
+    height: 34px;
+    padding: 0 18px;
+    border: 0;
   }
 </style>
