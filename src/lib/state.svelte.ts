@@ -1,4 +1,4 @@
-import { api, on, type Library, type ServerStatus, type Settings, type Skin, type Status, type Update } from './api'
+import { api, on, type Library, type NewsItem, type ServerStatus, type Settings, type Skin, type Status, type Update } from './api'
 
 export type Page = 'play' | 'skins' | 'shaders' | 'resources' | 'mods' | 'settings' | 'log'
 
@@ -25,6 +25,9 @@ export const app = $state({
   update: null as Update | null,
   /** Percent downloaded while the launcher updates itself; null when not updating. */
   updating: null as number | null,
+  news: [] as NewsItem[],
+  /** The news window: the unread items, or all of them when opened from the header. */
+  newsShown: null as null | 'unread' | 'all',
 })
 
 export async function refresh() {
@@ -165,6 +168,24 @@ export async function installUpdate() {
   }
 }
 
+let newsAt = 0
+
+/** Takes the news; unread ones open the window, unless the game runs or the window is open already. */
+export async function loadNews() {
+  newsAt = Date.now()
+  const news = await api.newsGet().catch(() => null)
+  if (!news || app.newsShown) return
+  app.news = news
+  if (!app.playing && news.some((n) => n.unread)) app.newsShown = 'unread'
+}
+
+export function closeNews() {
+  app.newsShown = null
+  if (!app.news.some((n) => n.unread)) return
+  app.news = app.news.map((n) => ({ ...n, unread: false }))
+  void api.newsSeen(app.news.map((n) => n.id)).catch(() => {})
+}
+
 export async function init() {
   on<string>('step', (s) => (app.step = s))
   on('progress', onProgress)
@@ -185,6 +206,11 @@ export async function init() {
   // No answer about updates is no update: the launcher works as it is.
   api.updateCheck().then((u) => (app.update = u), () => {})
   // The server's state only matters while someone is looking.
+  void loadNews()
   setInterval(() => !document.hidden && void pingServer(), 30_000)
-  window.addEventListener('focus', () => !app.busy && void refresh())
+  window.addEventListener('focus', () => {
+    if (!app.busy) void refresh()
+    // A server announcement reaches a launcher left open, at most every ten minutes.
+    if (Date.now() - newsAt > 600_000) void loadNews()
+  })
 }

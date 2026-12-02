@@ -44,6 +44,17 @@ export type ModsState = {
 }
 export type Skin = { id: string; name: string; model: 'classic' | 'slim'; url: string }
 export type Update = { version: string; size: number }
+export type NewsItem = {
+  id: string
+  /** Unix seconds. */
+  date: number
+  title: string
+  /** Plain text: paragraphs split by a blank line, `- ` lines are a list. */
+  body: string
+  /** The launcher version the item is about. */
+  launcher?: string
+  unread: boolean
+}
 export type CatalogSkin = { id: string; title: string; model: 'classic' | 'slim'; preview: string; wearers: number }
 export type CatalogPage = { items: CatalogSkin[]; pages: number }
 export type Library = { active: string | null; saved: Skin[]; defaults: Skin[] }
@@ -105,6 +116,9 @@ export const api = {
   updateCheck: () => call<Update | null>('update_check'),
   /** Downloads it in place of this one and restarts; resolves only on failure. */
   updateInstall: () => call<void>('update_install'),
+  /** What changed in the launcher and on the server, newest first. */
+  newsGet: () => call<NewsItem[]>('news_get'),
+  newsSeen: (ids: string[]) => call<void>('news_seen', { ids }),
   settingsGet: () => call<Settings>('settings_get'),
   settingsSet: (settings: Settings) => call<void>('settings_set', { settings }),
   skinsList: () => call<Library>('skins_list'),

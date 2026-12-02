@@ -4,7 +4,8 @@
   import { isTauri } from './lib/api'
   import Icon from './lib/Icon.svelte'
   import Logo from './lib/Logo.svelte'
-  import { app, init, type Page } from './lib/state.svelte'
+  import News from './lib/News.svelte'
+  import { app, closeNews, init, type Page } from './lib/state.svelte'
   import Play from './pages/Play.svelte'
   import Settings from './pages/Settings.svelte'
 
@@ -117,6 +118,10 @@
           <Icon name="cube" /> Моды
         </button>
       {/if}
+      <button class="tool" class:on={app.newsShown !== null} onclick={() => (app.newsShown = 'all')}>
+        <Icon name="bell" /> Новости
+        {#if app.news.some((n) => n.unread)}<span class="dot" aria-label="Есть непрочитанные"></span>{/if}
+      </button>
       <button class="tool" class:on={drawer} onclick={() => toggle('settings')}>
         <Icon name="sliders" /> Настройки
       </button>
@@ -175,6 +180,10 @@
     {/if}
   </main>
 </div>
+
+{#if app.newsShown}
+  <News items={app.newsShown === 'all' ? app.news : app.news.filter((n) => n.unread)} onclose={closeNews} />
+{/if}
 
 <style>
   .shell {
@@ -245,6 +254,12 @@
   .tool.on {
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
   }
   .sep {
     width: 1px;

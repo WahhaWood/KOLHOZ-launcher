@@ -286,6 +286,12 @@ const commands: Record<string, (args: any) => unknown> = {
     if (params.has('offline')) throw 'Connection refused'
     return { online: 3, max: 20, version: 'Horizon 26.3', ping_ms: 24, players: ['Wahha', 'Steve', 'Alex'] }
   },
+  // `?news` opens the window with an unread item.
+  news_get: () => [
+    { id: 'bedwars', date: 1796169600, title: 'BedWars: новые карты', body: 'На сервере появились карты на 2–8 команд.\n\n- Торговцы с меню\n- Респавн на базе', unread: params.has('news') },
+    { id: 'launcher-0.5.8', date: 1795910400, title: 'Лаунчер 0.5.8', body: 'Плавный чат включается при первом запуске.', launcher: '0.5.8', unread: false },
+  ],
+  news_seen: () => {},
   settings_get: () => settings,
   settings_set: (a) => void (settings = a.settings),
   skins_list: () => structuredClone(library),

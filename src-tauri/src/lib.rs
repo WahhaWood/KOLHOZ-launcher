@@ -6,6 +6,7 @@ mod horizon;
 mod mods;
 mod ping;
 mod modrinth;
+mod news;
 mod resources;
 mod shaders;
 mod skins;
@@ -226,6 +227,17 @@ fn play(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
 #[tauri::command(async)]
 fn update_check() -> Result<Option<update::Update>, String> {
     update::check()
+}
+
+/// The published news for this launcher, newest first, the ones not read yet marked.
+#[tauri::command(async)]
+fn news_get() -> Result<Vec<news::Item>, String> {
+    news::get()
+}
+
+#[tauri::command]
+fn news_seen(ids: Vec<String>) -> Result<(), String> {
+    news::mark_seen(ids)
 }
 
 /// Downloads the newest launcher in place of this one and starts it.
@@ -727,6 +739,8 @@ pub fn run() {
             server_status,
             update_check,
             update_install,
+            news_get,
+            news_seen,
             settings_get,
             settings_set,
             skins_list,

@@ -81,7 +81,7 @@ fn sibling(target: &Path, ext: &str) -> PathBuf {
     target.with_file_name(name)
 }
 
-fn agent() -> ureq::Agent {
+pub(crate) fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(15))
         .timeout_read(Duration::from_secs(30))
@@ -105,7 +105,7 @@ fn get(agent: &ureq::Agent, path: &str) -> Result<ureq::Response, String> {
 }
 
 /// `path` and its `.sig` from the service, checked to be a `kind` manifest signed by the WCraft key.
-fn fetch_signed<T: DeserializeOwned>(agent: &ureq::Agent, path: &str, kind: &str) -> Result<T, String> {
+pub(crate) fn fetch_signed<T: DeserializeOwned>(agent: &ureq::Agent, path: &str, kind: &str) -> Result<T, String> {
     let mut json = Vec::new();
     get(agent, path)?.into_reader().take(1 << 16).read_to_end(&mut json).map_err(|e| e.to_string())?;
     let sig = get(agent, &format!("{path}.sig"))?.into_string().map_err(|e| e.to_string())?;
@@ -292,7 +292,7 @@ fn verify<T: DeserializeOwned>(json: &[u8], sig: &str, key: &str, kind: &str) ->
 }
 
 /// `a` > `b` as dotted numbers (`0.1.10` > `0.1.9`).
-fn newer(a: &str, b: &str) -> bool {
+pub(crate) fn newer(a: &str, b: &str) -> bool {
     let parse = |v: &str| v.split('.').map(|p| p.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
     parse(a) > parse(b)
 }

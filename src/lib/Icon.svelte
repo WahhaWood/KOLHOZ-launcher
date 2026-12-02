@@ -25,6 +25,7 @@
     flask: 'M9.5 3.5h5M10.5 3.5v6L5 18.5a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5.5-9v-6M7.5 15h9',
     hammer: 'M14 4.5 19.5 10l-2 2L12 6.5zM13 7.5 4.5 16a1.4 1.4 0 0 0 0 2l1.5 1.5a1.4 1.4 0 0 0 2 0L16.5 11',
     alert: 'M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.5',
+    bell: 'M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14zM10 21h4',
   }
   let { name, size = 16 }: { name: keyof typeof paths; size?: number } = $props()
 </script>
