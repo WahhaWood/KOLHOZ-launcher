@@ -1,6 +1,6 @@
 [package]
 name = "wcraft-launcher"
-version = "0.5.7"
+version = "0.5.9"
 edition = "2021"
 
 [lib]
@@ -34,10 +34,10 @@ tar = { version = "0.4", default-features = false }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
+# No LTO: fat LTO with one codegen unit took 71 s per platform on every release, without it 13 s, the binary
+# 2.7 MB bigger (7.4 → 10.2 MB) next to the ~80 MB CLI it carries.
 [profile.release]
 opt-level = "s"
-lto = true
-codegen-units = 1
 panic = "abort"
 strip = true
 
