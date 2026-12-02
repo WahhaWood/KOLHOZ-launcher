@@ -36,7 +36,6 @@
       <article>
         <div class="meta">
           <span>{date(item.date)}</span>
-          {#if item.launcher}<span class="tag">Лаунчер {item.launcher}</span>{/if}
           {#if item.unread}<span class="tag new">Новое</span>{/if}
         </div>
         <h3>{item.title}</h3>
