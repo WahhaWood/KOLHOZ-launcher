@@ -1,0 +1,16 @@
+# WCraft Launcher
+
+Public repo. Tauri 2 desktop launcher: Svelte 5 + TypeScript UI, Rust backend. Windows and Linux.
+
+## Layout
+- `src/pages/*`, `src/lib/*` — UI; shared state in `src/lib/state.svelte.ts`, API calls in `src/lib/api.ts`.
+- `src-tauri/src/<area>.rs` — one module per feature (auth, mods, skins, update, news...); commands registered in `lib.rs`.
+- `src-tauri/binaries/` — prebuilt horizon-launcher sidecars: don't commit changes unless asked.
+
+## Commands
+- UI build: `qnode node_modules/vite/bin/vite.js build`; types: `qnode node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json`.
+- Rust: `cd src-tauri && cargo check` (and `cargo test` if tests exist).
+
+## Rules
+- Public repo: no secrets, internal hosts or personal data in code, commits or docs.
+- Releases and signing only on request.
