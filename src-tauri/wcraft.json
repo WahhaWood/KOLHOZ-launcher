@@ -4,6 +4,7 @@
   "proxy_server": "193.84.3.56:25565",
   "horizon_version": "nightly-2026-11-13-9f42064",
   "instance": "WCraft",
+  "fabric": { "minecraft": "26.4-rc-1", "loader": "0.20.1" },
   "endpoint": "https://api.github.com/repos/WahhaWood/wcraft-endpoint/contents/endpoint.json",
   "auth": "https://wcraft-play.duckdns.org",
   "mirrors": [

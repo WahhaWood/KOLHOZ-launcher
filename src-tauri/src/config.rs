@@ -32,6 +32,22 @@ pub struct Pack {
     /// The sources of the pack's client mods (`Published::mods_source`).
     #[serde(default)]
     pub mods_source: Option<crate::update::Release>,
+    /// The game on Fabric (`Published::fabric`); without a published one, `wcraft.json`'s versions and no files.
+    #[serde(default)]
+    pub fabric: Option<Fabric>,
+}
+
+/// The game on Fabric: Minecraft's and Fabric Loader's versions, and files from the releases folder.
+#[derive(Deserialize, Serialize, Clone)]
+pub struct Fabric {
+    pub minecraft: String,
+    pub loader: String,
+    /// authlib-injector, pointing the game at our accounts service's Yggdrasil API.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub injector: Option<crate::update::Release>,
+    /// Client mods, put in the game's `mods` folder.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mods: Vec<crate::update::Release>,
 }
 
 pub fn pack() -> Pack {
@@ -43,6 +59,9 @@ pub fn pack() -> Pack {
         pack.sessions = published.sessions;
         pack.base = published.base.filter(|b| b.version == pack.horizon_version).and_then(|b| b.files.get(crate::update::PLATFORM).cloned());
         pack.mods_source = published.mods_source;
+        if published.fabric.is_some() {
+            pack.fabric = published.fabric;
+        }
     }
     pack
 }
@@ -69,6 +88,9 @@ pub struct Published {
     /// compiles them with the player's own mods.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mods_source: Option<crate::update::Release>,
+    /// The game on Fabric (`release-pack.sh --fabric`, `--fabric-injector`, `--fabric-mods`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fabric: Option<Fabric>,
 }
 
 #[derive(Deserialize, Serialize)]

@@ -340,8 +340,15 @@ pub fn run_last(args: &[&str], slot: &Slot, emit: &Emit) -> Result<String, Strin
 /// `run` with environment variables, which the game inherits from horizon-launcher; gives the last line printed.
 fn run_with(args: &[&str], env: &[(&str, String)], slot: &Slot, emit: &Emit) -> Result<String, String> {
     emit("log", Value::String(format!("> horizon-launcher {}", args.join(" "))));
-    let mut child = command(args)?
-        .envs(env.iter().map(|(k, v)| (k, v)))
+    let mut command = command(args)?;
+    command.envs(env.iter().map(|(k, v)| (k, v)));
+    run_command(command, slot, emit)
+}
+
+/// Runs `command` the way `run` does: output to the window line by line, the child in `slot` until it ends;
+/// gives the last line printed.
+pub fn run_command(mut command: Command, slot: &Slot, emit: &Emit) -> Result<String, String> {
+    let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
