@@ -112,7 +112,7 @@ pub fn save_published(pack: &Published) -> Result<(), String> {
 
 pub fn data_dir() -> PathBuf {
     let dir = std::env::var_os("WCRAFT_HOME").map(PathBuf::from).unwrap_or_else(|| {
-        dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("wcraft-launcher")
+        dirs::data_dir().unwrap_or_else(std::env::temp_dir).join(option_env!("WCRAFT_DATA_NAME").unwrap_or("wcraft-launcher"))
     });
     let _ = fs::create_dir_all(&dir);
     dir

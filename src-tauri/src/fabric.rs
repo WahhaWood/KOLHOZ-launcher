@@ -2,7 +2,7 @@
 //! its libraries and assets from Mojang's servers, Fabric Loader's libraries from Fabric's. Everything lies under
 //! one folder (`root`); a file already there with the size its metadata gives is kept, so a second install only
 //! fetches what is missing and works offline once complete.
-use crate::horizon::{check_cancel, Emit, Slot};
+use crate::horizon::{check_cancel, Account, Emit, Slot, Status};
 use crate::update::Release;
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
@@ -512,30 +512,48 @@ fn place_mods(mods_dir: &Path, files: &[PathBuf]) -> Result<(), String> {
     std::fs::write(&list, names.join("\n")).map_err(err)
 }
 
-/// Installs the pack's game, signs `name` in to the server and starts the game joining it; returns when the
-/// game ends. The game's output goes to the window as `log`, and it runs in `slot`, so a cancel ends it.
-pub fn play(name: &str, slot: &Slot, emit: &Emit) -> Result<(), String> {
+/// The pack's game, installed with its files, ready for `play`.
+pub struct Ready {
+    installed: Installed,
+    injector: Option<PathBuf>,
+    game_dir: PathBuf,
+}
+
+fn spec(fabric: &crate::config::Fabric) -> Spec {
+    Spec { minecraft: fabric.minecraft.clone(), loader: fabric.loader.clone() }
+}
+
+/// Installs the pack's game and puts its files in place: authlib-injector, the mods in the game's `mods` folder.
+pub fn setup(emit: &Emit) -> Result<Ready, String> {
     let pack = crate::config::pack();
-    let settings = crate::config::Settings::load();
     let fabric = pack.fabric.ok_or("Пак не называет версию игры")?;
     let root = root();
-    let installed = install_in(&root, &Spec { minecraft: fabric.minecraft, loader: fabric.loader }, emit)?;
-
-    let step = |text: &str| emit("step", Value::String(text.into()));
-    step("Скачиваю моды");
+    let installed = install_in(&root, &spec(&fabric), emit)?;
+    emit("step", Value::String("Скачиваю моды".into()));
     let injector = fabric.injector.as_ref().map(|r| pack_file(&root, r, emit)).transpose()?;
     let mods = fabric.mods.iter().map(|r| pack_file(&root, r, emit)).collect::<Result<Vec<_>, _>>()?;
     let game_dir = root.join("instances").join(&pack.instance);
     place_mods(&game_dir.join("mods"), &mods)?;
     check_cancel()?;
+    Ok(Ready { installed, injector, game_dir })
+}
 
+/// Signs `name` in to the server and starts the game joining it; returns when the game ends. The game's output
+/// goes to the window as `log`, and it runs in `slot`, so a cancel ends it.
+pub fn play(ready: Ready, name: &str, slot: &Slot, emit: &Emit) -> Result<(), String> {
+    let settings = crate::config::Settings::load();
+    let step = |text: &str| emit("step", Value::String(text.into()));
     step("Вхожу на сервер");
     let session = crate::auth::join(name)?.ok_or("Сервис входа не дал сессию игры")?;
     let field = |key: &str| session[key].as_str().map(String::from).ok_or(format!("В сессии нет {key}"));
     let (name, uuid, token) = (field("name")?, field("uuid")?, field("token")?);
+    // The skin others see comes with the profile from the service: give it the one picked here.
+    if let Err(e) = crate::skins::publish(&name) {
+        emit("log", Value::String(format!("Скин не опубликован: {e}")));
+    }
 
     // authlib-injector sends the game's sign-in and skins to our service in place of Mojang's.
-    let agents = injector.map(|jar| format!("{}={}", jar.to_string_lossy(), crate::auth::url("/yggdrasil"))).into_iter().collect();
+    let agents = ready.injector.map(|jar| format!("{}={}", jar.to_string_lossy(), crate::auth::url("/yggdrasil"))).into_iter().collect();
     // The setting's words are the JVM's options; the heap defaults to 4 GB.
     let mut jvm_args: Vec<String> = settings.game_args.split_whitespace().map(String::from).collect();
     if !jvm_args.iter().any(|a| a.starts_with("-Xmx")) {
@@ -547,15 +565,47 @@ pub fn play(name: &str, slot: &Slot, emit: &Emit) -> Result<(), String> {
         uuid: &uuid,
         token: &token,
         server: Some(&server),
-        game_dir: &game_dir,
+        game_dir: &ready.game_dir,
         agents,
         jvm_args,
         game_args: Vec::new(),
     };
+    let installed = &ready.installed;
     let command = installed.command(&launch)?;
     step("Игра запущена");
     emit("log", Value::String(format!("> {} {}", installed.java.display(), installed.fabric["id"].as_str().unwrap_or_default())));
     crate::horizon::run_command(command, slot, emit).map(drop)
+}
+
+/// The game of `spec` was installed here once (`install` fetches what went missing since).
+fn is_installed(spec: &Spec) -> bool {
+    let id = format!("fabric-loader-{}-{}", spec.loader, spec.minecraft);
+    let root = root();
+    root.join("versions").join(&id).join(format!("{id}.json")).is_file()
+        && root.join("versions").join(&spec.minecraft).join(format!("{}.jar", spec.minecraft)).is_file()
+}
+
+/// The name picked to play, kept in the launcher's folder.
+fn picked_file() -> PathBuf {
+    crate::config::data_dir().join("account")
+}
+
+pub fn select(name: &str) -> Result<(), String> {
+    std::fs::write(picked_file(), name).map_err(|e| e.to_string())
+}
+
+/// What the window shows: the accounts are those logged in here, the picked one first in line to play.
+pub fn status() -> Status {
+    let pack = crate::config::pack();
+    let server = crate::config::Settings::load().server();
+    let accounts: Vec<Account> = crate::auth::logged_in()
+        .into_iter()
+        .map(|name| Account { uuid: crate::horizon::offline_uuid(&name), name, offline: false })
+        .collect();
+    let picked = std::fs::read_to_string(picked_file()).unwrap_or_default();
+    let account = accounts.iter().find(|a| a.name == picked.trim()).or(accounts.first()).cloned();
+    let installed = pack.fabric.as_ref().is_some_and(|f| is_installed(&spec(f)));
+    Status { cli: None, account, accounts, owner: true, installed, prepared: installed, instance: true, pack, server }
 }
 
 #[cfg(test)]
@@ -644,10 +694,10 @@ mod tests {
                 std::thread::sleep(after);
                 crate::horizon::cancel(&SLOT);
             });
-            assert_eq!(play(&name, &SLOT, &emit), Err("Отменено".into()));
+            assert_eq!(play(setup(&emit).unwrap(), &name, &SLOT, &emit), Err("Отменено".into()));
             return;
         }
-        play(&name, &SLOT, &emit).unwrap();
+        play(setup(&emit).unwrap(), &name, &SLOT, &emit).unwrap();
     }
 
     /// Installs 26.4-rc-1 with Fabric Loader 0.20.1 into `WCRAFT_FABRIC_ROOT` (about 1 GB, kept between runs) and,

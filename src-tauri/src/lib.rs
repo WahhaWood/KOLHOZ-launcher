@@ -60,7 +60,7 @@ struct State_ {
 #[tauri::command(async)]
 fn status(tasks: State<Tasks>) -> State_ {
     State_ {
-        status: horizon::status(),
+        status: fabric::status(),
         playing: *tasks.playing.lock().unwrap(),
         version: env!("CARGO_PKG_VERSION"),
         logged_in: auth::logged_in(),
@@ -68,41 +68,31 @@ fn status(tasks: State<Tasks>) -> State_ {
 }
 
 #[tauri::command(async)]
-fn account_offline(app: AppHandle, name: String) -> Result<horizon::Account, String> {
-    if horizon::cli().is_none() {
-        let emit = emitter(&app);
-        emit("step", "Скачиваю Horizon Launcher".into());
-        bootstrap::install(&emit)?;
-    }
-    horizon::account_offline(&name)
+fn account_offline(name: String) -> Result<horizon::Account, String> {
+    let _ = name;
+    Err("Играть можно только с аккаунтом WCraft: войдите или зарегистрируйтесь".into())
 }
 
 /// Registers or logs in to a WCraft account, then plays as it on this computer.
 #[tauri::command(async)]
-fn auth(app: AppHandle, register: bool, name: String, password: String) -> Result<horizon::Account, String> {
+fn auth(register: bool, name: String, password: String) -> Result<horizon::Account, String> {
     let name = auth::authenticate(register, &name, &password)?;
-    let status = horizon::status();
-    if let Some(acc) = status.accounts.into_iter().find(|a| a.name == name) {
-        horizon::account_select(&name)?;
-        return Ok(acc);
-    }
-    account_offline(app, name)
+    fabric::select(&name)?;
+    Ok(horizon::Account { uuid: horizon::offline_uuid(&name), name, offline: false })
 }
 
 /// Changes the account's name on the service (its saved data on the server follows), then here: the account
 /// of the new name is made, picked if the old one was, and the old one forgotten.
 #[tauri::command(async)]
-fn account_rename(app: AppHandle, name: String, password: String, new_name: String, tasks: State<'_, Tasks>) -> Result<String, String> {
+fn account_rename(name: String, password: String, new_name: String, tasks: State<'_, Tasks>) -> Result<String, String> {
     if *tasks.playing.lock().unwrap() {
         return Err("Ник меняется, пока игра закрыта".into());
     }
+    let was_picked = fabric::status().account.is_some_and(|a| a.name == name);
     let new = auth::rename(&name, &password, &new_name)?;
-    let was_picked = horizon::status().account.is_some_and(|a| a.name == name);
-    account_offline(app, new.clone())?;
     if was_picked {
-        horizon::account_select(&new)?;
+        fabric::select(&new)?;
     }
-    horizon::account_remove(&name, true)?;
     Ok(new)
 }
 
@@ -122,8 +112,7 @@ fn account_delete(name: String, password: String, tasks: State<'_, Tasks>) -> Re
     if *tasks.playing.lock().unwrap() {
         return Err("Аккаунт удаляется, пока игра закрыта".into());
     }
-    auth::delete(&name, &password)?;
-    horizon::account_remove(&name, true)
+    auth::delete(&name, &password)
 }
 
 /// When the account was made and when its name last changed (Unix seconds).
@@ -134,30 +123,24 @@ fn account_info(name: String) -> Result<(u64, Option<u64>), String> {
 
 #[tauri::command(async)]
 fn account_select(name: String) -> Result<(), String> {
-    horizon::account_select(&name)
+    fabric::select(&name)
 }
 
 #[tauri::command(async)]
 fn account_remove(name: String, offline: bool) -> Result<(), String> {
-    auth::logout(&name)?;
-    horizon::account_remove(&name, offline)
+    let _ = offline;
+    auth::logout(&name)
 }
 
 #[tauri::command(async)]
-fn sign_in(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
-    let emit = emitter(&app);
-    if horizon::cli().is_none() {
-        emit("step", "Скачиваю Horizon Launcher".into());
-        bootstrap::install(&emit)?;
-    }
-    emit("step", "Жду входа в браузере".into());
-    horizon::reset_cancel();
-    horizon::run(&["account", "sign-in"], &tasks.task, &emit)
+fn sign_in() -> Result<(), String> {
+    Err("Вход через Microsoft не нужен: играйте с аккаунтом WCraft".into())
 }
 
 #[tauri::command(async)]
 fn sign_out(uuid: String) -> Result<(), String> {
-    horizon::json(&["account", "sign-out", &uuid]).map(|_| ())
+    let _ = uuid;
+    Ok(())
 }
 
 #[tauri::command]
@@ -195,8 +178,8 @@ fn play(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
             applog::line(&format!("play: pack refresh interrupted: {e}"));
             return Err(e);
         }
-        // Without any pack kept, the built-in one has no game build of ours: don't start the wrong game.
-        Ok(Err(e)) if config::published().is_none() => {
+        // Without any pack kept, the built-in one may have no mods or authlib-injector: don't start the wrong game.
+        Ok(Err(e)) if config::published().is_none() && config::pack().fabric.is_none_or(|f| f.injector.is_none()) => {
             *tasks.playing.lock().unwrap() = false;
             applog::line(&format!("play: no pack kept and refresh failed: {e}"));
             return Err(format!("Не удалось получить сборку WCraft, проверьте интернет и попробуйте снова: {e}"));
@@ -205,16 +188,23 @@ fn play(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
         Ok(Ok(changed)) => applog::line(&format!("play: pack {}", if changed { "updated" } else { "unchanged" })),
     }
     applog::line(&format!("play: {}", applog::pack_summary()));
-    if let Err(e) = horizon::setup(&tasks.task, &emit) {
+    let Some(account) = fabric::status().account else {
         *tasks.playing.lock().unwrap() = false;
-        applog::line(&format!("play: setup failed: {e}"));
-        return Err(e);
-    }
+        return Err("Войдите в аккаунт WCraft".into());
+    };
+    let ready = match fabric::setup(&emit) {
+        Ok(ready) => ready,
+        Err(e) => {
+            *tasks.playing.lock().unwrap() = false;
+            applog::line(&format!("play: setup failed: {e}"));
+            return Err(e);
+        }
+    };
     emit("step", "Запускаю игру".into());
     let (game, playing, quit) = (tasks.game.clone(), tasks.playing.clone(), tasks.quit_after_game.clone());
     std::thread::spawn(move || {
         window_while_playing(&app, true);
-        let result = horizon::play(&game, &emit);
+        let result = fabric::play(ready, &account.name, &game, &emit);
         *playing.lock().unwrap() = false;
         if quit.load(Ordering::Relaxed) {
             return app.exit(0);
@@ -281,7 +271,7 @@ fn settings_set(mut settings: config::Settings) -> Result<(), String> {
 }
 
 /// Folders of the heavy part, the ones `storage_set` moves.
-const STORAGE_PARTS: [&str; 2] = ["horizon", "game"];
+const STORAGE_PARTS: [&str; 3] = ["horizon", "game", "fabric"];
 
 /// Moves the game and the CLI's data to `<folder>/wcraft-launcher` (empty `folder`: back to the launcher's own
 /// folder) and remembers it. Returns the new location, empty for the default one.
@@ -296,7 +286,7 @@ fn storage_set(folder: String, tasks: State<Tasks>) -> Result<String, String> {
     let folder = folder.trim();
     let (from, to) = (config::storage_dir(), match folder {
         "" => config::data_dir(),
-        f => std::path::PathBuf::from(f).join("wcraft-launcher"),
+        f => std::path::PathBuf::from(f).join(option_env!("WCRAFT_DATA_NAME").unwrap_or("wcraft-launcher")),
     });
     let same = |a: &std::path::Path, b: &std::path::Path| a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b) || a == b;
     if same(&from, &to) {

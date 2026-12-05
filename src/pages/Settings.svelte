@@ -223,12 +223,12 @@
         <input class="field" spellcheck="false" placeholder={s?.server ?? ''} bind:value={app.settings.server} onchange={saveSettings} />
       </div>
       <div class="item">
-        <b>Аргументы игры</b>
-        <p>Через пробел. Обычно не нужны.</p>
-        <input class="field" spellcheck="false" placeholder="--server-thread" bind:value={app.settings.game_args} onchange={saveSettings} />
+        <b>Параметры Java</b>
+        <p>Через пробел. Обычно не нужны; память по умолчанию -Xmx4G.</p>
+        <input class="field" spellcheck="false" placeholder="-Xmx6G" bind:value={app.settings.game_args} onchange={saveSettings} />
       </div>
       <p class="versions">
-        Лаунчер {s?.version ?? '…'} · Horizon Launcher {s?.cli ?? 'не установлен'} · Horizon {s?.pack.horizon_version ?? ''}
+        Лаунчер {s?.version ?? '…'} · Minecraft {s?.pack.fabric?.minecraft ?? '?'} · Fabric Loader {s?.pack.fabric?.loader ?? '?'}
       </p>
     {/if}
   </div>

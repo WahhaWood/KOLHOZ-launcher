@@ -11,7 +11,7 @@ export type Status = {
   installed: boolean
   prepared: boolean
   instance: boolean
-  pack: { server: string; horizon_version: string; instance: string; auth: string }
+  pack: { server: string; horizon_version: string; instance: string; auth: string; fabric?: { minecraft: string; loader: string } | null }
   server: string
   playing: boolean
   version: string
