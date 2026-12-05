@@ -2,6 +2,7 @@ mod applog;
 mod auth;
 mod bootstrap;
 mod config;
+mod fabric;
 mod horizon;
 mod mods;
 mod ping;
