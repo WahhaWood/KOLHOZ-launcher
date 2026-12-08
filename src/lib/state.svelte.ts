@@ -1,6 +1,6 @@
 import { api, on, type Library, type NewsItem, type ServerStatus, type Settings, type Skin, type Status, type Update } from './api'
 
-export type Page = 'play' | 'skins' | 'shaders' | 'resources' | 'settings' | 'log'
+export type Page = 'play' | 'skins' | 'shaders' | 'resources' | 'mods' | 'settings' | 'log'
 
 export const app = $state({
   page: 'play' as Page,

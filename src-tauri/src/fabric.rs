@@ -483,7 +483,7 @@ fn pack_file(root: &Path, release: &Release, emit: &Emit) -> Result<PathBuf, Str
 
 /// The list of the mods this launcher put in a `mods` folder, so the next pack's take their place and the
 /// player's own stay.
-const PLACED: &str = ".wcraft-pack";
+pub(crate) const PLACED: &str = ".wcraft-pack";
 
 /// Puts the pack's mods in `mods`, taking away those an earlier pack put there and this one has not.
 fn place_mods(mods_dir: &Path, files: &[PathBuf]) -> Result<(), String> {
@@ -527,6 +527,9 @@ pub fn setup(emit: &Emit) -> Result<Ready, String> {
     let mods = fabric.mods.iter().map(|r| pack_file(&root, r, emit)).collect::<Result<Vec<_>, _>>()?;
     let game_dir = root.join("instances").join(&pack.instance);
     place_mods(&game_dir.join("mods"), &mods)?;
+    for off in crate::mods::follow_game(&game_dir.join("mods"), &fabric.minecraft) {
+        emit("log", Value::String(format!("Мод {off} не вышел под Minecraft {}, выключен", fabric.minecraft)));
+    }
     check_cancel()?;
     Ok(Ready { installed, injector, game_dir })
 }

@@ -33,7 +33,8 @@ Windows с Linux: `scripts/build-windows.sh` (в основном репозит
 | `src-tauri/src/skins.rs` | библиотека скинов; стандартные вшиты из `src-tauri/skins/` |
 | `src-tauri/src/shaders.rs` | шейдеры (Iris): `shaderpacks/`, включение в `config/iris.properties`; вкладка видна, когда Iris в паке |
 | `src-tauri/src/resources.rs` | ресурспаки: `resourcepacks/`, включение — `resourcePacks` в `options.txt` |
-| `src-tauri/src/modrinth.rs` | каталог шейдеров и ресурспаков с Modrinth |
+| `src-tauri/src/modrinth.rs` | каталог шейдеров, ресурспаков и модов с Modrinth |
+| `src-tauri/src/mods.rs` | моды игрока в `mods/`: установка с Modrinth с зависимостями, выкл — `.jar.disabled`, обновление при смене версии игры |
 | `src-tauri/src/ping.rs` | статус сервера (Server List Ping) |
 | `src-tauri/src/update.rs` | самообновление: подписанный `latest.json` с сервиса, замена .exe / AppImage |
 | `src-tauri/src/lib.rs` | команды Tauri, поведение окна во время игры |

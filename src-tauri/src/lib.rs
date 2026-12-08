@@ -5,6 +5,7 @@ mod fabric;
 mod task;
 mod ping;
 mod modrinth;
+mod mods;
 mod news;
 mod resources;
 mod shaders;
@@ -470,7 +471,7 @@ fn wipe_data(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
 /// The game reads its shader pack when it starts: changing it while it runs would not show.
 fn not_playing(tasks: &State<Tasks>) -> Result<(), String> {
     match *tasks.playing.lock().unwrap() {
-        true => Err("Шейдеры и ресурспаки меняются, пока игра закрыта".into()),
+        true => Err("Шейдеры, ресурспаки и моды меняются, пока игра закрыта".into()),
         false => Ok(()),
     }
 }
@@ -569,6 +570,40 @@ fn percent_decode(s: &str) -> String {
 }
 
 #[tauri::command(async)]
+fn mods_list() -> Result<Vec<shaders::Shader>, String> {
+    mods::list()
+}
+
+#[tauri::command(async)]
+fn mods_set(file: String, on: bool, tasks: State<'_, Tasks>) -> Result<(), String> {
+    not_playing(&tasks)?;
+    mods::set(&file, on)
+}
+
+#[tauri::command(async)]
+fn mods_remove(file: String, tasks: State<'_, Tasks>) -> Result<(), String> {
+    not_playing(&tasks)?;
+    mods::remove(&file)
+}
+
+/// As `shaders_add`: a `.jar` Fabric mod's bytes as the raw body.
+#[tauri::command(async)]
+fn mods_add(request: tauri::ipc::Request<'_>, tasks: State<'_, Tasks>) -> Result<(), String> {
+    not_playing(&tasks)?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Нет файла".into());
+    };
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or_default();
+    mods::add(&percent_decode(name), bytes)
+}
+
+#[tauri::command(async)]
+fn mods_open_dir(app: AppHandle) -> Result<(), String> {
+    let dir = mods::folder()?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
 fn shaders_open_dir(app: AppHandle) -> Result<(), String> {
     let dir = shaders::folder()?;
     app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
@@ -664,6 +699,11 @@ pub fn run() {
             modrinth_gallery,
             modrinth_install,
             resources_list,
+            mods_list,
+            mods_set,
+            mods_remove,
+            mods_add,
+            mods_open_dir,
             resources_set,
             resources_remove,
             resources_add,

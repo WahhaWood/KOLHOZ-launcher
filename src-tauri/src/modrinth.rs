@@ -1,9 +1,9 @@
-//! Shader and resource packs from Modrinth: search its public API, download a project's newest
-//! `.zip` (a shader pack in the `shaders/` format Iris reads, or a resource pack), check the file's
+//! Shader packs, resource packs and Fabric mods from Modrinth: search its public API, download a project's
+//! newest `.zip` (a shader pack in the `shaders/` format Iris reads, or a resource pack), check the file's
 //! SHA-512 and hand it to the same path as a file the player picked. Which file came from which
 //! project is kept in `modrinth-shaders.json` / `modrinth-resources.json`, so the catalog can mark
-//! what is installed.
-use crate::{config, resources, shaders};
+//! what is installed. Mods (`mods.rs`) are searched for the pack's game and installed there.
+use crate::{config, mods, resources, shaders};
 use serde_json::Value;
 use sha2::{Digest, Sha512};
 use std::collections::HashMap;
@@ -23,9 +23,13 @@ fn get(url: &str) -> Result<ureq::Response, String> {
         .map_err(|e| format!("Modrinth не ответил: {e}"))
 }
 
-/// `kind` is "shader" or "resource"; Modrinth calls the second "resourcepack".
+/// `kind` is "shader", "resource" or "mod"; Modrinth calls the second "resourcepack".
 fn project_type(kind: &str) -> &'static str {
-    if kind == "shader" { "shader" } else { "resourcepack" }
+    match kind {
+        "shader" => "shader",
+        "mod" => "mod",
+        _ => "resourcepack",
+    }
 }
 
 fn record_path(kind: &str) -> std::path::PathBuf {
@@ -62,7 +66,13 @@ fn strings(v: &Value) -> Vec<String> {
 
 /// One page of Modrinth's projects of `kind` (most downloaded first when `query` is empty).
 pub fn search(kind: &str, query: &str, offset: usize) -> Result<Vec<shaders::Shader>, String> {
-    let facets = format!(r#"[["project_type:{}"]]"#, project_type(kind));
+    let facets = if kind == "mod" {
+        // Fabric mods for the pack's game that do something on the player's side.
+        let game = mods::game()?;
+        format!(r#"[["project_type:mod"],["categories:fabric"],["versions:{game}"],["client_side:required","client_side:optional"]]"#)
+    } else {
+        format!(r#"[["project_type:{}"]]"#, project_type(kind))
+    };
     let mut url = format!("{API}/search?facets={}&limit={PAGE}&offset={offset}&index=", enc(&facets));
     url.push_str(if query.trim().is_empty() { "downloads" } else { "relevance" });
     if !query.trim().is_empty() {
@@ -71,14 +81,18 @@ pub fn search(kind: &str, query: &str, offset: usize) -> Result<Vec<shaders::Sha
     }
     let found: Value = get(&url)?.into_json().map_err(|e| e.to_string())?;
     let kept = records(kind);
-    let present = present(kind);
+    let present = if kind == "mod" { Vec::new() } else { present(kind) };
+    let mods_in = if kind == "mod" { mods::installed() } else { HashMap::new() };
     Ok(found["hits"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|p| {
             let slug = text(&p["slug"]);
-            let file = kept.get(&slug).filter(|f| present.contains(f)).cloned();
+            let file = match kind {
+                "mod" => mods_in.get(&text(&p["project_id"])).cloned(),
+                _ => kept.get(&slug).filter(|f| present.contains(f)).cloned(),
+            };
             shaders::Shader {
                 name: text(&p["title"]),
                 summary: text(&p["description"]),
@@ -116,6 +130,9 @@ pub fn gallery(slug: &str) -> Result<Vec<String>, String> {
 
 /// Downloads the newest version of `slug` that has a pack file, and turns it on.
 pub fn install(kind: &str, slug: &str) -> Result<(), String> {
+    if kind == "mod" {
+        return mods::install(slug);
+    }
     if slug.is_empty() || !slug.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
         return Err("Неверный проект".into());
     }
@@ -163,7 +180,7 @@ pub fn install(kind: &str, slug: &str) -> Result<(), String> {
     }
 }
 
-fn enc(s: &str) -> String {
+pub(crate) fn enc(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {

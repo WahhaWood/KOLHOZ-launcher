@@ -31,6 +31,8 @@ pub struct Shader {
     pub file: Option<String>,
     pub installed_version: Option<String>,
     pub enabled: bool,
+    /// A mod the pack put in the game, not the player's own.
+    pub pack: bool,
 }
 
 /// The WCraft instance: its name and the game folder Fabric plays in (`fabric::setup`).
@@ -143,7 +145,7 @@ pub fn add(name: &str, bytes: &[u8]) -> Result<(), String> {
     add_pack("shader", name, bytes).map(|_| ())
 }
 
-fn plain(name: &str) -> bool {
+pub(crate) fn plain(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\'])
 }
 

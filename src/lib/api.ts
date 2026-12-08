@@ -67,7 +67,10 @@ export type Shader = {
   file: string | null
   installed_version: string | null
   enabled: boolean
+  /** A mod the WCraft pack put in the game: listed, but only the launcher changes it. */
+  pack?: boolean
 }
+export type Kind = 'shader' | 'resource' | 'mod'
 
 export const isTauri = '__TAURI_INTERNALS__' in window
 
@@ -130,10 +133,10 @@ export const api = {
     return mock ? mock.invoke<void>('shaders_add', { name: file.name }) : invoke<void>('shaders_add', bytes, { headers })
   },
   /** A page of Modrinth's shaders; installing downloads, checks and turns the newest on. */
-  modrinthSearch: (kind: 'shader' | 'resource', query: string, offset: number) => call<Shader[]>('modrinth_search', { kind, query, offset }),
+  modrinthSearch: (kind: Kind, query: string, offset: number) => call<Shader[]>('modrinth_search', { kind, query, offset }),
   /** A project's screenshots at full size (search gives thumbnails). */
   modrinthGallery: (slug: string) => call<string[]>('modrinth_gallery', { slug }),
-  modrinthInstall: (kind: 'shader' | 'resource', slug: string) => call<void>('modrinth_install', { kind, slug }),
+  modrinthInstall: (kind: Kind, slug: string) => call<void>('modrinth_install', { kind, slug }),
   /** The instance's resource packs (a Shader with only its file, title and whether it is on). */
   resourcesList: () => call<Shader[]>('resources_list'),
   resourcesSet: (file: string, on: boolean) => call<void>('resources_set', { file, on }),
@@ -144,6 +147,16 @@ export const api = {
     return mock ? mock.invoke<void>('resources_add', { name: file.name }) : invoke<void>('resources_add', bytes, { headers })
   },
   resourcesOpenDir: () => call<void>('resources_open_dir'),
+  /** The game's mods folder: the player's own (from Modrinth or a .jar; off is .jar.disabled) and the pack's. */
+  modsList: () => call<Shader[]>('mods_list'),
+  modsSet: (file: string, on: boolean) => call<void>('mods_set', { file, on }),
+  modsRemove: (file: string) => call<void>('mods_remove', { file }),
+  modsAdd: async (file: File) => {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const headers = { 'x-name': encodeURIComponent(file.name) }
+    return mock ? mock.invoke<void>('mods_add', { name: file.name }) : invoke<void>('mods_add', bytes, { headers })
+  },
+  modsOpenDir: () => call<void>('mods_open_dir'),
   shadersOpenDir: () => call<void>('shaders_open_dir'),
   openLink: (url: string) => call<void>('open_link', { url }),
   openDataDir: () => call<void>('open_data_dir'),

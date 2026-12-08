@@ -1,12 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { api, type Shader } from '../lib/api'
+  import { api, type Kind, type Shader } from '../lib/api'
   import Icon from '../lib/Icon.svelte'
   import { app } from '../lib/state.svelte'
 
-  /** Shader packs (Iris, one on at a time), or the resource packs (several can be on). */
-  let { kind = 'shader' }: { kind?: 'shader' | 'resource' } = $props()
+  /** Shader packs (Iris, one on at a time), resource packs or Fabric mods (several can be on). */
+  let { kind = 'shader' }: { kind?: Kind } = $props()
   const res = $derived(kind === 'resource')
+  const mods = $derived(kind === 'mod')
+  /** What the page calls for its kind. */
+  const calls = $derived(
+    kind === 'mod'
+      ? { list: api.modsList, set: api.modsSet, remove: api.modsRemove, add: api.modsAdd, dir: api.modsOpenDir }
+      : { list: api.resourcesList, set: api.resourcesSet, remove: api.resourcesRemove, add: api.resourcesAdd, dir: api.resourcesOpenDir },
+  )
   let picker: HTMLInputElement
   let list = $state<Shader[] | null>(null)
   /** Why the list could not be read. */
@@ -89,15 +96,31 @@
     low: 'лёгкий',
     medium: 'средний',
     high: 'тяжёлый',
+    optimization: 'оптимизация',
+    utility: 'полезное',
+    decoration: 'декор',
+    library: 'библиотека',
+    'game-mechanics': 'механики',
+    adventure: 'приключения',
+    equipment: 'снаряжение',
+    food: 'еда',
+    magic: 'магия',
+    management: 'управление',
+    mobs: 'мобы',
+    social: 'общение',
+    storage: 'хранение',
+    technology: 'техника',
+    transportation: 'транспорт',
+    worldgen: 'генерация мира',
   }
   const compact = new Intl.NumberFormat('ru', { notation: 'compact', maximumFractionDigits: 1 })
   /** The installed entry for a pack of any tab: its file is what turns on and off. */
   const installed = (s: Shader) => (s.file ? list?.find((l) => l.file === s.file) : undefined)
-  const origin = (s: Shader) => (s.modrinth ? 'С Modrinth' : 'Свой файл')
+  const origin = (s: Shader) => (s.pack ? 'В сборке WCraft' : s.modrinth ? 'С Modrinth' : 'Свой файл')
 
   async function load() {
     try {
-      list = await (res ? api.resourcesList() : api.shadersList())
+      list = await (kind === 'shader' ? api.shadersList() : calls.list())
       failed = ''
     } catch (e) {
       failed = String(e)
@@ -158,13 +181,13 @@
     mr = mr.map((m) => (m.id === s.id ? { ...m, file: file ?? m.file } : m))
   }
 
-  const turnOff = (s: Shader) => (res ? api.resourcesSet(s.file ?? s.id, false) : api.shadersSet(null))
-  const turnOn = (s: Shader) => (res ? api.resourcesSet(s.file ?? s.id, true) : api.shadersSet(s.file))
+  const turnOff = (s: Shader) => (kind !== 'shader' ? calls.set(s.file ?? s.id, false) : api.shadersSet(null))
+  const turnOn = (s: Shader) => (kind !== 'shader' ? calls.set(s.file ?? s.id, true) : api.shadersSet(s.file))
 
   /** The row's switch: a shader turned on replaces the one that was on; turning it off leaves none. */
   function toggle(s: Shader) {
     const pack = installed(s)
-    if (pack) void act(pack.id, () => (pack.enabled ? turnOff(pack) : turnOn(pack)))
+    if (pack && !pack.pack) void act(pack.id, () => (pack.enabled ? turnOff(pack) : turnOn(pack)))
   }
 
   function select(s: Shader) {
@@ -176,7 +199,7 @@
   async function addFile(file: File | undefined) {
     if (!file) return
     tab = 'mine'
-    await act('', () => (res ? api.resourcesAdd(file) : api.shadersAdd(file)))
+    await act('', () => (kind !== 'shader' ? calls.add(file) : api.shadersAdd(file)))
   }
 
   function drop(e: DragEvent) {
@@ -277,13 +300,15 @@
           <div class="actions">
             {#if tab === 'modrinth'}
               {#if s.file}
-                <button class="btn" onclick={() => ((tab = 'mine'), (selectedId = s.file))}><Icon name="check" /> Установлен, открыть в «Мои»</button>
+                <button class="btn" onclick={() => ((tab = 'mine'), (selectedId = s.file))}><Icon name="check" /> {installed(s)?.pack ? 'Уже в сборке WCraft' : 'Установлен, открыть в «Мои»'}</button>
               {:else}
                 <button class="btn primary" disabled={locked} onclick={() => mrInstall(s)}>
                   {#if busy === s.id}<span class="spinner dark"></span> Скачиваю…{:else}<Icon name="download" /> Установить и включить{/if}
                 </button>
               {/if}
               <button class="btn ghost" onclick={() => api.openLink(s.page)}><Icon name="link" /> Modrinth</button>
+            {:else if s.pack}
+              <p class="meta">Мод сборки WCraft: лаунчер ставит и обновляет его сам.</p>
             {:else if s.enabled}
               <button class="btn" disabled={locked} onclick={() => act(s.id, () => turnOff(s))}>
                 {#if busy === s.id}<span class="spinner"></span>{/if} Выключить
@@ -293,8 +318,8 @@
                 {#if busy === s.id}<span class="spinner dark"></span>{:else}<Icon name="check" />{/if} Включить
               </button>
             {/if}
-            {#if s.file}
-              <button class="btn ghost danger" disabled={locked} aria-label="Удалить" title="Удалить" onclick={() => act(s.id, () => (res ? api.resourcesRemove(s.id) : api.shadersRemove(s.id)))}>
+            {#if s.file && !s.pack}
+              <button class="btn ghost danger" disabled={locked} aria-label="Удалить" title="Удалить" onclick={() => act(s.id, () => (kind !== 'shader' ? calls.remove(s.id) : api.shadersRemove(s.id)))}>
                 <Icon name="trash" />
               </button>
             {/if}
@@ -310,13 +335,13 @@
     {:else if failed}
       <p class="empty">{failed}</p>
     {:else if list}
-      <p class="empty">{res ? 'Ресурспаков пока нет.' : 'Шейдеров пока нет.'}</p>
+      <p class="empty">{mods ? 'Модов пока нет.' : res ? 'Ресурспаков пока нет.' : 'Шейдеров пока нет.'}</p>
     {/if}
   </section>
 
   <aside class="panel">
     <div class="top">
-      <h1>{res ? 'Ресурспаки' : 'Шейдеры'}</h1>
+      <h1>{mods ? 'Моды' : res ? 'Ресурспаки' : 'Шейдеры'}</h1>
       <div class="segment">
         <button class:on={tab === 'modrinth'} onclick={openModrinth}>Modrinth</button>
         <button class:on={tab === 'mine'} onclick={() => (tab = 'mine')}>Мои <small>{mine.length}</small></button>
@@ -338,8 +363,8 @@
           <button class="drop" class:over={dragging} disabled={locked} onclick={() => picker.click()}>
             <span class="drop-icon">{#if busy === ''}<span class="spinner dark"></span>{:else}<Icon name="plus" size={20} />{/if}</span>
             <span>
-              <b>{res ? 'Добавить свой ресурспак' : 'Добавить свой шейдер'}</b>
-              <small>.zip, перетащи файл сюда или нажми</small>
+              <b>{mods ? 'Добавить свой мод' : res ? 'Добавить свой ресурспак' : 'Добавить свой шейдер'}</b>
+              <small>{mods ? '.jar для Fabric' : '.zip'}, перетащи файл сюда или нажми</small>
             </span>
           </button>
           {#if error && errorAt === ''}<p class="error">{error}</p>{/if}
@@ -357,7 +382,7 @@
               <small>{s.local ? origin(s) : s.summary}</small>
             </span>
           </button>
-          {#if pack}
+          {#if pack && !pack.pack}
             <button
               class="switch"
               class:on={pack.enabled}
@@ -390,15 +415,19 @@
 
     <div class="note">
       {#if app.playing}
-        Игра запущена: шейдер меняется, когда она закрыта.
+        Игра запущена: {mods ? 'моды меняются' : res ? 'ресурспаки меняются' : 'шейдер меняется'}, когда она закрыта.
       {:else}
-        {res ? 'Включённые паки накладываются, новый — сверху. Применится при следующем запуске игры.' : 'Включается один шейдер. Он применится при следующем запуске игры.'}
-        <button class="folder" onclick={() => (res ? api.resourcesOpenDir() : api.shadersOpenDir()).catch((e) => ((error = String(e)), (errorAt = '')))}><Icon name="folder" size={14} /> Папка</button>
+        {mods
+          ? `Моды для Fabric ${app.status?.pack.fabric?.minecraft ?? ''}, нужные им ставятся сами. Применится при следующем запуске игры.`
+          : res
+            ? 'Включённые паки накладываются, новый — сверху. Применится при следующем запуске игры.'
+            : 'Включается один шейдер. Он применится при следующем запуске игры.'}
+        <button class="folder" onclick={() => (kind !== 'shader' ? calls.dir() : api.shadersOpenDir()).catch((e) => ((error = String(e)), (errorAt = '')))}><Icon name="folder" size={14} /> Папка</button>
       {/if}
     </div>
   </aside>
 
-  <input bind:this={picker} type="file" accept=".zip" hidden onchange={() => (addFile(picker.files?.[0]), (picker.value = ''))} />
+  <input bind:this={picker} type="file" accept={mods ? '.jar' : '.zip'} hidden onchange={() => (addFile(picker.files?.[0]), (picker.value = ''))} />
 </div>
 
 <style>
