@@ -1,10 +1,8 @@
 mod applog;
 mod auth;
-mod bootstrap;
 mod config;
 mod fabric;
-mod horizon;
-mod mods;
+mod task;
 mod ping;
 mod modrinth;
 mod news;
@@ -13,7 +11,7 @@ mod shaders;
 mod skins;
 mod update;
 
-use horizon::{Emit, Slot};
+use task::{Emit, Slot};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -50,7 +48,7 @@ fn emitter(app: &AppHandle) -> Emit {
 #[derive(serde::Serialize)]
 struct State_ {
     #[serde(flatten)]
-    status: horizon::Status,
+    status: fabric::Status,
     playing: bool,
     version: &'static str,
     /// Names logged in to their WCraft account here.
@@ -67,18 +65,12 @@ fn status(tasks: State<Tasks>) -> State_ {
     }
 }
 
-#[tauri::command(async)]
-fn account_offline(name: String) -> Result<horizon::Account, String> {
-    let _ = name;
-    Err("Играть можно только с аккаунтом WCraft: войдите или зарегистрируйтесь".into())
-}
-
 /// Registers or logs in to a WCraft account, then plays as it on this computer.
 #[tauri::command(async)]
-fn auth(register: bool, name: String, password: String) -> Result<horizon::Account, String> {
+fn auth(register: bool, name: String, password: String) -> Result<fabric::Account, String> {
     let name = auth::authenticate(register, &name, &password)?;
     fabric::select(&name)?;
-    Ok(horizon::Account { uuid: horizon::offline_uuid(&name), name, offline: false })
+    Ok(fabric::Account { uuid: fabric::offline_uuid(&name), name, offline: false })
 }
 
 /// Changes the account's name on the service (its saved data on the server follows), then here: the account
@@ -145,7 +137,7 @@ fn sign_out(uuid: String) -> Result<(), String> {
 
 #[tauri::command]
 fn cancel(tasks: State<Tasks>) {
-    horizon::cancel(&tasks.task);
+    task::cancel(&tasks.task);
 }
 
 fn window_while_playing(app: &AppHandle, playing: bool) {
@@ -170,9 +162,9 @@ fn play(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
         return Err("Игра уже запущена".into());
     }
     let emit = emitter(&app);
-    horizon::reset_cancel();
+    task::reset_cancel();
     // The game version and server may have moved since the launcher started; without an answer, the kept ones.
-    match horizon::interruptible(update::refresh_pack) {
+    match task::interruptible(update::refresh_pack) {
         Err(e) => {
             *tasks.playing.lock().unwrap() = false;
             applog::line(&format!("play: pack refresh interrupted: {e}"));
@@ -237,7 +229,7 @@ fn update_install(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
     if *tasks.playing.lock().unwrap() {
         return Err("Обновить лаунчер можно после выхода из игры".into());
     }
-    horizon::reset_cancel();
+    task::reset_cancel();
     let percent = std::cell::Cell::new(u64::MAX);
     let file = update::install(|done, total| {
         let now = done * 100 / total.max(1);
@@ -438,7 +430,7 @@ fn wipe_data(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
     if *tasks.playing.lock().unwrap() {
         return Err("Сначала закройте игру".into());
     }
-    horizon::cancel(&tasks.task);
+    task::cancel(&tasks.task);
     let data = config::data_dir();
     let storage = config::storage_dir();
     if storage != data {
@@ -486,18 +478,6 @@ fn not_playing(tasks: &State<Tasks>) -> Result<(), String> {
 #[tauri::command(async)]
 fn shaders_list() -> Result<Vec<shaders::Shader>, String> {
     shaders::list()
-}
-
-#[tauri::command(async)]
-fn shaders_install(id: String, tasks: State<'_, Tasks>) -> Result<(), String> {
-    not_playing(&tasks)?;
-    shaders::install(&id)
-}
-
-#[tauri::command(async)]
-fn shaders_update(id: String, tasks: State<'_, Tasks>) -> Result<(), String> {
-    not_playing(&tasks)?;
-    shaders::update(&id)
 }
 
 /// Turns a pack on by its file, or all off with none.
@@ -568,73 +548,6 @@ fn shaders_add(request: tauri::ipc::Request<'_>, tasks: State<'_, Tasks>) -> Res
     shaders::add(&percent_decode(name), bytes)
 }
 
-#[tauri::command(async)]
-fn mods_state() -> mods::State {
-    mods::state(horizon::is_installed)
-}
-
-/// A mod file the player picked: its bytes as the raw body, its name URI-encoded in a header. Gives the mod's id.
-#[tauri::command(async)]
-fn mods_add(request: tauri::ipc::Request<'_>) -> Result<String, String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Нет файла".into());
-    };
-    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or_default();
-    mods::add(&percent_decode(name), bytes)
-}
-
-#[tauri::command(async)]
-fn mods_set(id: String, on: bool) -> Result<(), String> {
-    mods::set(&id, on)
-}
-
-#[tauri::command(async)]
-fn mods_remove(id: String) -> Result<(), String> {
-    mods::remove(&id)
-}
-
-#[tauri::command(async)]
-fn mods_open_dir(app: AppHandle) -> Result<(), String> {
-    let dir = mods::folder()?;
-    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
-}
-
-/// Compiles the game with WCraft's mods and the player's; `cancel` stops it.
-#[tauri::command(async)]
-fn mods_build(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
-    if *tasks.playing.lock().unwrap() {
-        return Err("Сначала закройте игру".into());
-    }
-    horizon::reset_cancel();
-    mods::build(&tasks.task, &emitter(&app))
-}
-
-#[tauri::command(async)]
-fn mods_clean(tasks: State<Tasks>) -> Result<(), String> {
-    if *tasks.playing.lock().unwrap() {
-        return Err("Сначала закройте игру".into());
-    }
-    mods::clean()
-}
-
-/// Starts the launcher again (the experimental mode changes what it shows). A dev run only reloads the window.
-#[tauri::command(async)]
-fn restart(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
-    if *tasks.playing.lock().unwrap() {
-        return Err("Лаунчер перезапустится после выхода из игры".into());
-    }
-    let Some(file) = update::target() else {
-        let window = app.get_webview_window("main").ok_or("Нет окна")?;
-        return window.eval("location.reload()").map_err(|e| e.to_string());
-    };
-    let mut command = std::process::Command::new(&file);
-    // As in `update_install`: the AppImage's GTK hook would keep this run's APPDIR, unmounted once it exits.
-    command.env_remove("APPDIR");
-    command.spawn().map_err(|e| format!("{}: {e}", file.display()))?;
-    app.exit(0);
-    Ok(())
-}
-
 /// `encodeURIComponent` undone.
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -671,7 +584,7 @@ fn resources_open_dir(app: AppHandle) -> Result<(), String> {
 #[tauri::command(async)]
 fn data_size() -> u64 {
     let (data, storage) = (config::data_dir(), config::storage_dir());
-    horizon::dir_size(&data) + if storage != data { horizon::dir_size(&storage) } else { 0 }
+    task::dir_size(&data) + if storage != data { task::dir_size(&storage) } else { 0 }
 }
 
 fn remove_dir(dir: &std::path::Path) -> std::io::Result<()> {
@@ -715,7 +628,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             status,
             auth,
-            account_offline,
             account_select,
             account_rename,
             account_password,
@@ -744,8 +656,6 @@ pub fn run() {
             skins_set_model,
             skins_players,
             shaders_list,
-            shaders_install,
-            shaders_update,
             shaders_set,
             shaders_remove,
             shaders_add,
@@ -764,14 +674,6 @@ pub fn run() {
             storage_open,
             wipe_data,
             data_size,
-            mods_state,
-            mods_add,
-            mods_set,
-            mods_remove,
-            mods_open_dir,
-            mods_build,
-            mods_clean,
-            restart
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -841,41 +743,6 @@ mod tests {
     pub(super) static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
-    fn sidecar_is_found() {
-        let _guard = TEST_LOCK.lock().unwrap();
-        let home = std::env::temp_dir().join(format!("wcraft-empty-{}", std::process::id()));
-        std::env::set_var("WCRAFT_HOME", &home);
-        let cli = horizon::cli();
-        assert!(cli.is_some(), "Sidecar should be found even when data dir is empty");
-        // Built with WCRAFT_EMBED_CLI: unpacked into the data folder and runnable.
-        #[cfg(embedded_cli)]
-        {
-            let cli = cli.unwrap();
-            assert!(cli.starts_with(home.join("cli")), "{}", cli.display());
-            assert!(horizon::cli() == Some(cli.clone()), "second lookup reuses the unpacked file");
-            let out = std::process::Command::new(&cli).args(["account", "--help"]).output().unwrap();
-            assert!(String::from_utf8_lossy(&out.stdout).contains("offline"));
-        }
-        let _ = std::fs::remove_dir_all(&home);
-        std::env::remove_var("WCRAFT_HOME");
-    }
-
-    #[test]
-    #[ignore = "changes the real CLI's accounts and drops the selected one"]
-    fn offline_accounts_work() {
-        let _guard = TEST_LOCK.lock().unwrap();
-        if horizon::cli().is_none() {
-            return;
-        }
-        let acc = horizon::account_offline("WahhaTest").unwrap();
-        assert_eq!(acc.name, "WahhaTest");
-        assert!(acc.offline);
-        let st = horizon::status();
-        assert!(st.accounts.iter().any(|a| a.name == "WahhaTest" && a.offline));
-        horizon::account_remove("WahhaTest", true).unwrap();
-    }
-
-    #[test]
     fn skins_are_kept_checked_and_removed() {
         let _guard = TEST_LOCK.lock().unwrap();
         let home = std::env::temp_dir().join(format!("wcraft-test-{}", std::process::id()));
@@ -899,14 +766,6 @@ mod tests {
         std::env::remove_var("WCRAFT_HOME");
     }
 
-    /// Needs backend/auth running at wcraft.json's `auth`, with a throwaway database and server folder:
-    #[test]
-    fn skin_cache_names_are_the_games() {
-        // SHA-1 of the hash's UTF-16LE code units, as Horizon's `skins::skin_location` names the file.
-        let hash = "99391ed9dff9581ec88daf23b9b028adc9ac91f52889edcff1c982d0923c0cff";
-        assert_eq!(skins::cache_name(hash), "377e4139e28a332a82ad790d54b14e84f51b3029");
-    }
-
     /// Against an accounts service with skins:
     /// `WCRAFT_AUTH_URL=http://127.0.0.1:8095 cargo test -- --ignored skins_round_trip`.
     #[test]
@@ -925,10 +784,6 @@ mod tests {
         let mine = list.iter().find(|p| p.name == name).unwrap();
         let hash: String = Sha256::digest(ALEX).iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!((mine.hash.as_str(), mine.model.as_str()), (hash.as_str(), "slim"));
-        let game = home.join("game");
-        skins::install(&list, &game);
-        let file = skins::cache_name(&hash);
-        assert_eq!(std::fs::read(game.join("assets/skins").join(&file[..2]).join(&file)).unwrap(), ALEX);
         assert!(skins::players()[&name].url.starts_with("data:image/png;base64,"));
         // No skin chosen: the server forgets the published one.
         skins::remove(&id).unwrap();
@@ -959,29 +814,5 @@ mod tests {
         std::env::remove_var("WCRAFT_HOME");
     }
 
-    fn printing() -> Emit {
-        Arc::new(|event, payload| println!("[{event}] {payload}"))
-    }
 
-    /// Downloads the real CLI from GitHub (about 30 MB): `cargo test -- --ignored bootstrap`.
-    #[test]
-    #[ignore]
-    fn bootstrap_downloads_the_cli() {
-        let home = std::env::temp_dir().join(format!("wcraft-boot-{}", std::process::id()));
-        std::env::set_var("WCRAFT_HOME", &home);
-        bootstrap::install(&printing()).unwrap();
-        let exe = horizon::bin_dir();
-        let out = std::process::Command::new("find").arg(&exe).args(["-name", horizon::EXE]).output().unwrap();
-        assert!(!out.stdout.is_empty(), "no CLI under {}", exe.display());
-        let _ = std::fs::remove_dir_all(home);
-    }
-
-    /// Runs setup against this computer's own Horizon: `cargo test -- --ignored setup`.
-    #[test]
-    #[ignore]
-    fn setup_makes_this_computer_ready() {
-        horizon::setup(&Slot::default(), &printing()).unwrap();
-        let status = horizon::status();
-        assert!(status.installed && status.prepared && status.instance);
-    }
 }

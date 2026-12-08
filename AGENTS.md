@@ -5,7 +5,7 @@ Public repo. Tauri 2 desktop launcher: Svelte 5 + TypeScript UI, Rust backend. W
 ## Layout
 - `src/pages/*`, `src/lib/*` — UI; shared state in `src/lib/state.svelte.ts`, API calls in `src/lib/api.ts`.
 - `src-tauri/src/<area>.rs` — one module per feature (auth, mods, skins, update, news...); commands registered in `lib.rs`.
-- `src-tauri/binaries/` — prebuilt horizon-launcher sidecars: don't commit changes unless asked.
+- `src-tauri/binaries/` — horizon-launcher sidecars of the Horizon builds (`main`); the Fabric launcher bundles none.
 
 ## Commands
 - UI build: `qnode node_modules/vite/bin/vite.js build`; types: `qnode node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json`.

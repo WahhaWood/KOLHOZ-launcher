@@ -15,6 +15,8 @@
   /** The window fills the screen: the button between minimize and close shows "restore" then. */
   let maximized = $state(false)
 
+  /** Shader packs need Iris among the pack's mods. */
+  const irisInPack = $derived(!!app.status?.pack.fabric?.mods?.some((m) => /iris/i.test(m.name)))
   const toggle = (page: Page) => (app.page = app.page === page ? 'play' : page)
 
   // The night scene is generated once from a fixed seed, so it looks the same on every start.
@@ -107,17 +109,14 @@
       <button class="tool" class:on={app.page === 'skins'} onclick={() => toggle('skins')}>
         <Icon name="shirt" /> Скины
       </button>
-      <button class="tool" class:on={app.page === 'shaders'} onclick={() => toggle('shaders')}>
-        <Icon name="sparkle" /> Шейдеры
-      </button>
+      {#if irisInPack}
+        <button class="tool" class:on={app.page === 'shaders'} onclick={() => toggle('shaders')}>
+          <Icon name="sparkle" /> Шейдеры
+        </button>
+      {/if}
       <button class="tool" class:on={app.page === 'resources'} onclick={() => toggle('resources')}>
         <Icon name="folder" /> Ресурспаки
       </button>
-      {#if app.settings.experimental_mods}
-        <button class="tool" class:on={app.page === 'mods'} onclick={() => toggle('mods')}>
-          <Icon name="cube" /> Моды
-        </button>
-      {/if}
       <button class="tool" class:on={app.newsShown !== null} onclick={() => (app.newsShown = 'all')}>
         <Icon name="bell" /> Новости
         {#if app.news.some((n) => n.unread)}<span class="dot" aria-label="Есть непрочитанные"></span>{/if}
@@ -138,7 +137,7 @@
 
   <main>
     <!-- One 3D player at a time: the skins page has its own; the shaders page covers it. -->
-    {#if app.page !== 'skins' && app.page !== 'shaders' && app.page !== 'resources' && app.page !== 'mods'}<Play />{/if}
+    {#if app.page !== 'skins' && app.page !== 'shaders' && app.page !== 'resources'}<Play />{/if}
 
     {#if app.page === 'skins'}
       <div class="page">
@@ -160,14 +159,6 @@
       <div class="page">
         {#await import('./pages/Shaders.svelte') then page}
           <page.default kind="resource" />
-        {/await}
-      </div>
-    {/if}
-
-    {#if app.page === 'mods'}
-      <div class="page">
-        {#await import('./pages/Mods.svelte') then page}
-          <page.default />
         {/await}
       </div>
     {/if}

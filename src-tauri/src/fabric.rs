@@ -2,7 +2,8 @@
 //! its libraries and assets from Mojang's servers, Fabric Loader's libraries from Fabric's. Everything lies under
 //! one folder (`root`); a file already there with the size its metadata gives is kept, so a second install only
 //! fetches what is missing and works offline once complete.
-use crate::horizon::{check_cancel, Account, Emit, Slot, Status};
+use crate::task::{check_cancel, Emit, Slot};
+use serde::Serialize;
 use crate::update::Release;
 use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
@@ -245,10 +246,6 @@ pub fn root() -> PathBuf {
 }
 
 /// Brings the game of `spec` to `root`: the steps go to `emit` as `step`, the downloads as `progress`.
-pub fn install(spec: &Spec, emit: &Emit) -> Result<Installed, String> {
-    install_in(&root(), spec, emit)
-}
-
 pub fn install_in(root: &Path, spec: &Spec, emit: &Emit) -> Result<Installed, String> {
     let step = |text: &str| emit("step", Value::String(text.into()));
     let agent = agent();
@@ -422,10 +419,6 @@ fn substitute(arg: &str, vars: &[(&str, String)]) -> String {
 }
 
 impl Installed {
-    pub fn java(&self) -> &Path {
-        &self.java
-    }
-
     /// The command that starts the game, in its own folder.
     pub fn command(&self, launch: &Launch) -> Result<Command, String> {
         std::fs::create_dir_all(launch.game_dir).map_err(|e| format!("{}: {e}", launch.game_dir.display()))?;
@@ -574,7 +567,7 @@ pub fn play(ready: Ready, name: &str, slot: &Slot, emit: &Emit) -> Result<(), St
     let command = installed.command(&launch)?;
     step("Игра запущена");
     emit("log", Value::String(format!("> {} {}", installed.java.display(), installed.fabric["id"].as_str().unwrap_or_default())));
-    crate::horizon::run_command(command, slot, emit).map(drop)
+    crate::task::run_command(command, slot, emit).map(drop)
 }
 
 /// The game of `spec` was installed here once (`install` fetches what went missing since).
@@ -594,13 +587,42 @@ pub fn select(name: &str) -> Result<(), String> {
     std::fs::write(picked_file(), name).map_err(|e| e.to_string())
 }
 
+pub fn offline_uuid(name: &str) -> String {
+    let mut hash = md5::compute(format!("OfflinePlayer:{name}").as_bytes()).0;
+    hash[6] = (hash[6] & 0x0f) | 0x30;
+    hash[8] = (hash[8] & 0x3f) | 0x80;
+    let h: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+}
+
+#[derive(Clone, Serialize, serde::Deserialize)]
+pub struct Account {
+    pub name: String,
+    pub uuid: String,
+    pub offline: bool,
+}
+
+#[derive(Serialize)]
+pub struct Status {
+    /// Always None: a leftover of the Horizon CLI the window still reads.
+    pub cli: Option<String>,
+    pub account: Option<Account>,
+    pub accounts: Vec<Account>,
+    pub owner: bool,
+    pub installed: bool,
+    pub prepared: bool,
+    pub instance: bool,
+    pub pack: crate::config::Pack,
+    pub server: String,
+}
+
 /// What the window shows: the accounts are those logged in here, the picked one first in line to play.
 pub fn status() -> Status {
     let pack = crate::config::pack();
     let server = crate::config::Settings::load().server();
     let accounts: Vec<Account> = crate::auth::logged_in()
         .into_iter()
-        .map(|name| Account { uuid: crate::horizon::offline_uuid(&name), name, offline: false })
+        .map(|name| Account { uuid: offline_uuid(&name), name, offline: false })
         .collect();
     let picked = std::fs::read_to_string(picked_file()).unwrap_or_default();
     let account = accounts.iter().find(|a| a.name == picked.trim()).or(accounts.first()).cloned();
@@ -692,7 +714,7 @@ mod tests {
             let after = Duration::from_secs(after.parse().unwrap());
             std::thread::spawn(move || {
                 std::thread::sleep(after);
-                crate::horizon::cancel(&SLOT);
+                crate::task::cancel(&SLOT);
             });
             assert_eq!(play(setup(&emit).unwrap(), &name, &SLOT, &emit), Err("Отменено".into()));
             return;
@@ -721,7 +743,7 @@ mod tests {
         println!("checked again in {:?}", again.elapsed());
         let Ok(server) = std::env::var("WCRAFT_FABRIC_SERVER") else { return };
         let name = std::env::var("WCRAFT_FABRIC_NAME").unwrap_or("Tester".into());
-        let uuid = crate::horizon::offline_uuid(&name);
+        let uuid = offline_uuid(&name);
         let game_dir = root.join("instances/test");
         let launch = Launch {
             name: &name,

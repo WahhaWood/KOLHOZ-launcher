@@ -6,7 +6,7 @@
 //! The same folder holds `pack.json` (`scripts/release-pack.sh`): the game version and server to play, signed
 //! the same way, so the game moves to a new version without a new launcher.
 
-use crate::{applog, auth, config, horizon};
+use crate::{applog, auth, config, task};
 use base64::Engine;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -165,7 +165,7 @@ pub fn download_client(client: &Release, to: &Path, progress: &impl Fn(u64, u64)
         .timeout_connect(Duration::from_secs(6))
         .timeout_read(Duration::from_millis(750))
         .build();
-    let result = horizon::interruptible(auth::download_endpoints)
+    let result = task::interruptible(auth::download_endpoints)
         .and_then(|endpoints| download_from_mirrors(&agent, endpoints, client, to, progress));
     if result.is_err() {
         let _ = fs::remove_file(to);
@@ -188,14 +188,14 @@ fn download_from_mirrors(
         } else {
             let (mirrors, path) = (endpoints.clone(), path.clone());
             let sample = release.size.min(256 * 1024);
-            horizon::interruptible(move || fastest_mirror(mirrors, &path, sample))?.unwrap_or(0)
+            task::interruptible(move || fastest_mirror(mirrors, &path, sample))?.unwrap_or(0)
         };
         let url = format!("{}{}", endpoints.remove(index), path);
         progress(0, release.size);
         match download(agent, url, release, to, progress) {
             Ok(()) => return Ok(()),
             Err(reason) => {
-                horizon::check_cancel()?;
+                task::check_cancel()?;
                 applog::line(&format!("download {} failed: {reason}", release.name));
                 error = reason;
             }
@@ -226,7 +226,7 @@ fn fastest_mirror(endpoints: Vec<String>, path: &str, sample: u64) -> Option<usi
 
 fn download(agent: &ureq::Agent, url: String, release: &Release, to: &Path, progress: &impl Fn(u64, u64)) -> Result<(), String> {
     let agent = agent.clone();
-    let response = horizon::interruptible(move || {
+    let response = task::interruptible(move || {
         agent.get(&url).call().map_err(|error| match error {
             ureq::Error::Status(code, _) => format!("Сервер загрузок ответил {code}"),
             ureq::Error::Transport(_) => "Сервер загрузок недоступен".into(),
@@ -237,7 +237,7 @@ fn download(agent: &ureq::Agent, url: String, release: &Release, to: &Path, prog
     let (mut hash, mut done, mut buf) = (Sha256::new(), 0u64, vec![0u8; 1 << 16]);
     let mut last_data = std::time::Instant::now();
     loop {
-        let n = horizon::read_chunk(&mut reader, &mut buf, &mut last_data, Duration::from_secs(6))?;
+        let n = task::read_chunk(&mut reader, &mut buf, &mut last_data, Duration::from_secs(6))?;
         if n == 0 {
             break;
         }

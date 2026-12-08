@@ -139,8 +139,6 @@ pub struct Settings {
     pub while_playing: String,
     pub game_args: String,
     pub accent: String,
-    /// Experimental: the Mods page, own native mods built into the game with WCraft's (`mods.rs`).
-    pub experimental_mods: bool,
     /// Empty: the game and the CLI's data live in the launcher's folder. Otherwise the folder they were moved to
     /// (`set_storage` in `lib.rs`); accounts, skins and settings stay in the launcher's own folder.
     pub storage: String,
@@ -163,7 +161,6 @@ impl Default for Settings {
             while_playing: "minimize".into(),
             game_args: String::new(),
             accent: "violet".into(),
-            experimental_mods: false,
             storage: String::new(),
         }
     }

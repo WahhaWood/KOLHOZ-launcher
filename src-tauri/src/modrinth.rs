@@ -1,7 +1,8 @@
-//! Shader packs from Modrinth: search its public API, download a project's newest `shaders/`-format
-//! pack (Iris/OptiFine, which Horizon's own loader reads), check the file's SHA-512 and hand it to
-//! the same path as a file the player picked. Which file came from which project is kept in
-//! `modrinth-shaders.json`, so the catalog can mark what is installed.
+//! Shader and resource packs from Modrinth: search its public API, download a project's newest
+//! `.zip` (a shader pack in the `shaders/` format Iris reads, or a resource pack), check the file's
+//! SHA-512 and hand it to the same path as a file the player picked. Which file came from which
+//! project is kept in `modrinth-shaders.json` / `modrinth-resources.json`, so the catalog can mark
+//! what is installed.
 use crate::{config, resources, shaders};
 use serde_json::Value;
 use sha2::{Digest, Sha512};

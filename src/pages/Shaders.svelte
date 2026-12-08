@@ -4,19 +4,19 @@
   import Icon from '../lib/Icon.svelte'
   import { app } from '../lib/state.svelte'
 
-  /** Shader packs, or the resource packs (no catalog of Horizon's own, several can be on). */
+  /** Shader packs (Iris, one on at a time), or the resource packs (several can be on). */
   let { kind = 'shader' }: { kind?: 'shader' | 'resource' } = $props()
   const res = $derived(kind === 'resource')
   let picker: HTMLInputElement
   let list = $state<Shader[] | null>(null)
-  /** Why the list could not be read: no game installed yet, the CLI failed. */
+  /** Why the list could not be read. */
   let failed = $state('')
   let error = $state('')
   /** Whose action the error is about: a shader's id, '' for "without shaders" and added files. */
   let errorAt = $state<string | null>(null)
   /** The shader an action runs on; '' for "without shaders" and added files. */
   let busy = $state<string | null>(null)
-  let tab = $state<'catalog' | 'mine' | 'modrinth'>('modrinth')
+  let tab = $state<'mine' | 'modrinth'>('modrinth')
   const mrTab = $derived(tab === 'modrinth')
   let query = $state('')
   let selectedId = $state<string | null>(null)
@@ -36,7 +36,6 @@
   let dragging = $state(false)
 
   const mine = $derived((list ?? []).filter((s) => s.file))
-  const catalog = $derived((list ?? []).filter((s) => !s.local))
   /** Modrinth's search results; they are asked for as the player types, not filtered here. */
   let mr = $state<Shader[]>([])
   let mrBusy = $state(false)
@@ -44,20 +43,19 @@
   let mrFailed = $state('')
   let mrTimer: ReturnType<typeof setTimeout> | undefined
   const shown = $derived(
-    tab === 'modrinth' ? mr : (tab === 'catalog' ? catalog : mine).filter((s) => {
+    tab === 'modrinth' ? mr : mine.filter((s) => {
       const q = query.trim().toLowerCase()
       return !q || [s.name, s.summary, ...s.authors, ...s.categories].some((t) => t.toLowerCase().includes(q))
     }),
   )
   const active = $derived(list?.find((s) => s.enabled))
-  // Until the player picks one, the shader that is on, else the most downloaded.
   /** Modrinth's screenshots at full size by project, asked for when a project is picked. */
   let full = $state<Record<string, string[]>>({})
   const asked = new Set<string>()
   const picked = $derived(
     tab === 'modrinth'
       ? (mr.find((s) => s.id === selectedId) ?? mr[0])
-      : (list?.find((s) => s.id === selectedId) ?? (res ? mine[0] : (active ?? catalog[0]))),
+      : (list?.find((s) => s.id === selectedId) ?? active ?? mine[0]),
   )
   // The thumbnails search gives are other pictures than the project's own gallery starts with, so the preview
   // waits for the gallery rather than showing one picture and then another.
@@ -93,11 +91,9 @@
     high: 'тяжёлый',
   }
   const compact = new Intl.NumberFormat('ru', { notation: 'compact', maximumFractionDigits: 1 })
-  const mb = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} КБ` : `${(n / 1e6).toFixed(1)} МБ`)
   /** The installed entry for a pack of any tab: its file is what turns on and off. */
   const installed = (s: Shader) => (s.file ? list?.find((l) => l.file === s.file) : undefined)
   const origin = (s: Shader) => (s.modrinth ? 'С Modrinth' : 'Свой файл')
-  const outdated = (s: Shader) => !s.local && !!s.installed_version && s.installed_version !== s.version
 
   async function load() {
     try {
@@ -108,7 +104,7 @@
     }
   }
 
-  /** Runs one change, then reads the list again: the CLI is what knows the result. */
+  /** Runs one change, then reads the list again from the game's folder. */
   async function act(id: string, run: () => Promise<void>) {
     if (locked) return
     busy = id
@@ -266,11 +262,7 @@
                 {#if s.local}
                   {s.file}
                 {:else}
-                  {#if tab === 'modrinth'}
-                    {s.authors.join(', ')} · {s.license} · {compact.format(s.downloads)} скачиваний
-                  {:else}
-                    {s.authors.join(', ')} · {s.installed_version && outdated(s) ? `${s.installed_version} → ${s.version}` : s.version} · {mb(s.size)} · {compact.format(s.downloads)} скачиваний
-                  {/if}
+                  {s.authors.join(', ')} · {s.license} · {compact.format(s.downloads)} скачиваний
                 {/if}
               </p>
             </div>
@@ -292,10 +284,6 @@
                 </button>
               {/if}
               <button class="btn ghost" onclick={() => api.openLink(s.page)}><Icon name="link" /> Modrinth</button>
-            {:else if !s.file}
-              <button class="btn primary" disabled={locked} onclick={() => act(s.id, () => api.shadersInstall(s.id))}>
-                {#if busy === s.id}<span class="spinner dark"></span> Скачиваю…{:else}<Icon name="download" /> Установить и включить{/if}
-              </button>
             {:else if s.enabled}
               <button class="btn" disabled={locked} onclick={() => act(s.id, () => turnOff(s))}>
                 {#if busy === s.id}<span class="spinner"></span>{/if} Выключить
@@ -304,9 +292,6 @@
               <button class="btn primary" disabled={locked} onclick={() => act(s.id, () => turnOn(s))}>
                 {#if busy === s.id}<span class="spinner dark"></span>{:else}<Icon name="check" />{/if} Включить
               </button>
-            {/if}
-            {#if s.file && outdated(s)}
-              <button class="btn" disabled={locked} onclick={() => act(s.id, () => api.shadersUpdate(s.id))}><Icon name="download" /> Обновить</button>
             {/if}
             {#if s.file}
               <button class="btn ghost danger" disabled={locked} aria-label="Удалить" title="Удалить" onclick={() => act(s.id, () => (res ? api.resourcesRemove(s.id) : api.shadersRemove(s.id)))}>
@@ -334,7 +319,6 @@
       <h1>{res ? 'Ресурспаки' : 'Шейдеры'}</h1>
       <div class="segment">
         <button class:on={tab === 'modrinth'} onclick={openModrinth}>Modrinth</button>
-        {#if !res}<button class:on={tab === 'catalog'} onclick={() => (tab = 'catalog')}>Каталог <small>{catalog.length}</small></button>{/if}
         <button class:on={tab === 'mine'} onclick={() => (tab = 'mine')}>Мои <small>{mine.length}</small></button>
       </div>
     </div>
@@ -347,7 +331,7 @@
       {#if failed && !mrTab}
         <p class="none">{failed}</p>
       {:else if !list && !mrTab}
-        <p class="none loading"><span class="spinner"></span> Загружаю каталог Horizon…</p>
+        <p class="none loading"><span class="spinner"></span> Загружаю…</p>
       {:else}
         {#if mrTab && mrFailed}<p class="none">{mrFailed}</p>{/if}
         {#if tab === 'mine'}
@@ -355,7 +339,7 @@
             <span class="drop-icon">{#if busy === ''}<span class="spinner dark"></span>{:else}<Icon name="plus" size={20} />{/if}</span>
             <span>
               <b>{res ? 'Добавить свой ресурспак' : 'Добавить свой шейдер'}</b>
-              <small>{res ? '.zip' : '.zip или .hshader'}, перетащи файл сюда или нажми</small>
+              <small>.zip, перетащи файл сюда или нажми</small>
             </span>
           </button>
           {#if error && errorAt === ''}<p class="error">{error}</p>{/if}
@@ -372,7 +356,6 @@
               <b>{s.name}</b>
               <small>{s.local ? origin(s) : s.summary}</small>
             </span>
-            {#if s.file && outdated(s)}<span class="pill">Обновить</span>{/if}
           </button>
           {#if pack}
             <button
@@ -392,8 +375,8 @@
         {:else}
           {#if mrTab}
             {#if mrBusy}<p class="none loading"><span class="spinner"></span> Ищу на Modrinth…</p>{/if}
-          {:else if tab === 'catalog' || query}
-            <p class="none">{query ? 'Ничего не нашлось.' : 'Каталог пуст: Horizon не ответил.'}</p>
+          {:else if query}
+            <p class="none">Ничего не нашлось.</p>
           {/if}
         {/each}
         {#if mrTab && mr.length && mrMore}
@@ -415,7 +398,7 @@
     </div>
   </aside>
 
-  <input bind:this={picker} type="file" accept={res ? '.zip' : '.zip,.hshader'} hidden onchange={() => (addFile(picker.files?.[0]), (picker.value = ''))} />
+  <input bind:this={picker} type="file" accept=".zip" hidden onchange={() => (addFile(picker.files?.[0]), (picker.value = ''))} />
 </div>
 
 <style>
@@ -869,19 +852,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .pill {
-    flex: none;
-    height: 22px;
-    padding: 0 8px;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    background: var(--surface-hi);
-    color: var(--ink-soft);
-    font-size: 12px;
-    font-weight: 500;
-  }
-
   .drop {
     width: 100%;
     margin: 6px 0 10px;

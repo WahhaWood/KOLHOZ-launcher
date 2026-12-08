@@ -204,7 +204,6 @@ pub fn join(name: &str) -> Result<Option<Value>, String> {
     let Some(token) = all.get(name).cloned() else {
         return Err(format!("Войдите в аккаунт {name}: меню ника → «Другой аккаунт»"));
     };
-    let custom_mods = config::Settings::load().experimental_mods.then(crate::mods::mine);
     // What the admins see in the panel: the resource packs in the game's folder, the ones on first.
     let resource_packs = crate::resources::list().ok().map(|packs| {
         packs
@@ -212,7 +211,7 @@ pub fn join(name: &str) -> Result<Option<Value>, String> {
             .map(|p| json!({ "file": p.file.unwrap_or(p.id), "title": p.name, "enabled": p.enabled }))
             .collect::<Vec<_>>()
     });
-    let mut body = json!({ "version": env!("CARGO_PKG_VERSION"), "custom_mods": custom_mods });
+    let mut body = json!({ "version": env!("CARGO_PKG_VERSION") });
     if let Some(packs) = resource_packs {
         body["resource_packs"] = json!(packs);
     }

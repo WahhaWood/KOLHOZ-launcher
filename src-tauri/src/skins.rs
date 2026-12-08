@@ -5,16 +5,13 @@
 //! downloaded (`sync`) into the game's skin cache (`install`). The server mod (mods/server/wcraft-auth) gives each player a
 //! `textures` property with `textures.minecraft.net/texture/<sha256 of the PNG>`; Horizon reads that texture from
 //! its disk cache before it would download it, so the skin shows without ever touching Mojang's servers.
-use crate::{auth, config, horizon};
+use crate::{auth, config};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Read;
-use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use std::{fs, path::PathBuf};
 
@@ -268,32 +265,14 @@ pub fn active_skin_file() -> Option<(PathBuf, String)> {
 pub fn select(id: &str) -> Result<(), String> {
     let mut index = index();
     index.active = Some(id.to_string());
-    save(&index)?;
-    if let Some(acc) = horizon::status().account {
-        if acc.offline {
-            if let Some((path, model)) = active_skin_file() {
-                let _ = horizon::account_set_skin(&acc.name, &path, &model);
-            }
-        }
-    }
-    Ok(())
+    save(&index)
 }
 
 pub fn set_model(id: &str, model: &str) -> Result<(), String> {
     let mut index = index();
     let skin = index.items.iter_mut().find(|s| s.id == id).ok_or("Скин не найден")?;
     skin.model = model.to_string();
-    save(&index)?;
-    if index.active.as_deref() == Some(id) {
-        if let Some(acc) = horizon::status().account {
-            if acc.offline {
-                if let Some((path, model)) = active_skin_file() {
-                    let _ = horizon::account_set_skin(&acc.name, &path, &model);
-                }
-            }
-        }
-    }
-    Ok(())
+    save(&index)
 }
 
 /// A skin a player published on the server (`GET /api/skins`).
@@ -355,7 +334,7 @@ pub fn publish(name: &str) -> Result<(), String> {
 /// Publishes the active skin for the account that plays, if it is logged in here; quietly, in the background.
 pub fn publish_active() {
     std::thread::spawn(|| {
-        let Some(acc) = horizon::status().account else { return };
+        let Some(acc) = crate::fabric::status().account else { return };
         if auth::token(&acc.name).is_some() {
             if let Err(e) = publish(&acc.name) {
                 eprintln!("wcraft: skin not published: {e}");
@@ -401,67 +380,6 @@ fn cached() -> Vec<Published> {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
-}
-
-/// The file name the game caches a texture under: the SHA-1 of its hash's UTF-16 code units
-/// (`SkinManager.TextureCache`; Horizon's `skins::skin_location`).
-pub fn cache_name(hash: &str) -> String {
-    use sha1::Sha1;
-    let units: Vec<u8> = hash.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    hex(&Sha1::digest(&units))
-}
-
-/// Lays the downloaded skins into the game's skin cache, `assets/skins/<xx>/<name>` in its folder.
-pub fn install(list: &[Published], game_dir: &Path) {
-    for skin in list {
-        let Ok(png) = fs::read(players_dir().join(format!("{}.png", skin.hash))) else { continue };
-        let name = cache_name(&skin.hash);
-        let file = game_dir.join("assets/skins").join(&name[..2]).join(&name);
-        if fs::read(&file).ok().as_deref() == Some(png.as_slice()) {
-            continue;
-        }
-        if let Some(parent) = file.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        if let Err(e) = fs::write(&file, &png) {
-            eprintln!("wcraft: {}: {e}", file.display());
-        }
-    }
-}
-
-/// Gets everyone's skins into the game's cache; without the server, what was downloaded before.
-pub fn sync_into(game_dir: &Path) -> Result<(), String> {
-    let result = sync();
-    let list = result.as_ref().cloned().unwrap_or_else(|_| cached());
-    install(&list, game_dir);
-    result.map(drop)
-}
-
-/// While the game runs, brings in skins published since it started, every 30 s (a texture the game
-/// failed to find it looks for again a minute later). Stops when dropped.
-pub struct Keeper(Arc<AtomicBool>);
-
-impl Drop for Keeper {
-    fn drop(&mut self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-}
-
-pub fn keep_synced(game_dir: PathBuf) -> Keeper {
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = stop.clone();
-    std::thread::spawn(move || {
-        loop {
-            for _ in 0..30 {
-                if flag.load(Ordering::Relaxed) {
-                    return;
-                }
-                std::thread::sleep(Duration::from_secs(1));
-            }
-            let _ = sync_into(&game_dir);
-        }
-    });
-    Keeper(stop)
 }
 
 /// The server's players' published skins by name, for their faces in the launcher.

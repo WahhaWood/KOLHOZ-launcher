@@ -1,6 +1,6 @@
 import { api, on, type Library, type NewsItem, type ServerStatus, type Settings, type Skin, type Status, type Update } from './api'
 
-export type Page = 'play' | 'skins' | 'shaders' | 'resources' | 'mods' | 'settings' | 'log'
+export type Page = 'play' | 'skins' | 'shaders' | 'resources' | 'settings' | 'log'
 
 export const app = $state({
   page: 'play' as Page,
@@ -18,7 +18,7 @@ export const app = $state({
   playing: false,
   /** null: not asked yet; 'offline': no answer. */
   server: null as ServerStatus | 'offline' | null,
-  settings: { server: '', connection_route: 'pack', while_playing: 'minimize', game_args: '', accent: 'violet', experimental_mods: false, storage: '' } as Settings,
+  settings: { server: '', connection_route: 'pack', while_playing: 'minimize', game_args: '', accent: 'violet', storage: '' } as Settings,
   skins: null as Library | null,
   /** Skins the server's players published, by name. */
   players: {} as Record<string, Skin>,
@@ -122,12 +122,6 @@ export const play = () =>
     app.step = 'Проверяю файлы'
     await api.play()
     app.playing = true
-  })
-
-/** Compiles the game with WCraft's mods and the player's own. Its error stays in `app.error`. */
-export const buildMods = () =>
-  task('build', 'Готовлю сборку', async () => {
-    await api.modsBuild()
   })
 
 export const authenticate = (register: boolean, name: string, password: string) =>
