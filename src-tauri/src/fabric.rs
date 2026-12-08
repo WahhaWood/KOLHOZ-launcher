@@ -700,7 +700,7 @@ mod tests {
         play(setup(&emit).unwrap(), &name, &SLOT, &emit).unwrap();
     }
 
-    /// Installs 26.4-rc-1 with Fabric Loader 0.20.1 into `WCRAFT_FABRIC_ROOT` (about 1 GB, kept between runs) and,
+    /// Installs 26.4 with Fabric Loader 0.20.1 into `WCRAFT_FABRIC_ROOT` (about 1 GB, kept between runs) and,
     /// with `WCRAFT_FABRIC_SERVER=host:port`, starts it joining there as `WCRAFT_FABRIC_NAME` (default Tester):
     /// `WCRAFT_FABRIC_ROOT=<dir> cargo test -- --ignored --nocapture installs_and_starts`
     #[test]
@@ -712,7 +712,7 @@ mod tests {
                 println!("{kind}: {value}");
             }
         });
-        let spec = Spec { minecraft: "26.4-rc-1".into(), loader: "0.20.1".into() };
+        let spec = Spec { minecraft: "26.4".into(), loader: "0.20.1".into() };
         let started = std::time::Instant::now();
         let installed = install_in(&root, &spec, &emit).unwrap();
         println!("installed in {:?}", started.elapsed());
