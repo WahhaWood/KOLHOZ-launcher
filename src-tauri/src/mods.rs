@@ -31,7 +31,7 @@ pub fn game() -> Result<String, String> {
 
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
-        .user_agent("wcraft-launcher")
+        .user_agent("kolhoz-launcher")
         .timeout_connect(Duration::from_secs(10))
         .timeout_read(Duration::from_secs(30))
         .build()
@@ -203,7 +203,7 @@ pub fn list() -> Result<Vec<Shader>, String> {
                     .filter_map(|a| a.as_str().or_else(|| a["name"].as_str()).map(String::from))
                     .collect(),
                 icon: project.and_then(|p| p["icon_url"].as_str().map(String::from)),
-                categories: [f.pack.then(|| "в сборке WCraft".to_string()), (!for_game).then(|| format!("не для {game}"))]
+                categories: [f.pack.then(|| "в сборке KOLHOZ".to_string()), (!for_game).then(|| format!("не для {game}"))]
                     .into_iter()
                     .flatten()
                     .collect(),
@@ -338,7 +338,7 @@ pub fn remove(file: &str) -> Result<(), String> {
 fn own(file: &str) -> Result<PathBuf, String> {
     let dir = dir()?;
     if !shaders::plain(file) || pack_files(&dir).contains(file) {
-        return Err("Моды сборки WCraft меняет только лаунчер".into());
+        return Err("Моды сборки KOLHOZ меняет только лаунчер".into());
     }
     Ok(dir)
 }

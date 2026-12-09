@@ -428,7 +428,7 @@ impl Installed {
         let path = |p: &Path| p.to_string_lossy().into_owned();
         let vars = [
             ("natives_directory", path(&natives)),
-            ("launcher_name", "wcraft-launcher".into()),
+            ("launcher_name", "kolhoz-launcher".into()),
             ("launcher_version", env!("CARGO_PKG_VERSION").into()),
             ("classpath", classpath),
             ("classpath_separator", separator.into()),

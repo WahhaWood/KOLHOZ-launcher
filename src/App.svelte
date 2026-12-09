@@ -19,7 +19,7 @@
   const irisInPack = $derived(!!app.status?.pack.fabric?.mods?.some((m) => /iris/i.test(m.name)))
   const toggle = (page: Page) => (app.page = app.page === page ? 'play' : page)
 
-  // The night scene is generated once from a fixed seed, so it looks the same on every start.
+  // The evening field is generated once from a fixed seed, so it looks the same on every start.
   let seed = 7
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
@@ -34,15 +34,16 @@
   }
 
   const hills = [
-    { d: ridge(470, 70, 20, 1.2, 190), fill: '#162340' },
-    { d: ridge(560, 50, 20, 3.1, 150), fill: '#101a31' },
-    { d: ridge(650, 26, 20, 0.4, 120), fill: '#0b1224' },
+    { d: ridge(470, 70, 20, 1.2, 190), fill: '#2a2c18' },
+    { d: ridge(560, 50, 20, 3.1, 150), fill: '#1d1f10' },
+    { d: ridge(650, 26, 20, 0.4, 120), fill: '#15130a' },
   ]
-  const stars = Array.from({ length: 70 }, () => ({
+  // Dusk: the first stars, only high up and faint.
+  const stars = Array.from({ length: 40 }, () => ({
     x: Math.round(rand() * 1200),
-    y: Math.round(rand() * 380),
+    y: Math.round(rand() * 260),
     s: rand() > 0.85 ? 3 : 2,
-    o: (0.25 + rand() * 0.6).toFixed(2),
+    o: (0.15 + rand() * 0.4).toFixed(2),
   }))
 
   onMount(() => {
@@ -66,31 +67,31 @@
   <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#060a15" />
-        <stop offset=".62" stop-color="#14224a" />
-        <stop offset="1" stop-color="#1d2f5a" />
+        <stop offset="0" stop-color="#0e0a10" />
+        <stop offset=".45" stop-color="#2a1a1c" />
+        <stop offset=".75" stop-color="#5e3420" />
+        <stop offset="1" stop-color="#8a5226" />
       </linearGradient>
-      <radialGradient id="moonglow">
-        <stop offset="0" stop-color="#f6efcf" stop-opacity=".22" />
-        <stop offset="1" stop-color="#f6efcf" stop-opacity="0" />
+      <radialGradient id="sunglow">
+        <stop offset="0" stop-color="#ffc35a" stop-opacity=".45" />
+        <stop offset="1" stop-color="#ffc35a" stop-opacity="0" />
       </radialGradient>
       <radialGradient id="warm" cx=".5" cy="1" r=".6">
-        <stop offset="0" stop-color="#f4b63f" stop-opacity=".16" />
+        <stop offset="0" stop-color="#f4b63f" stop-opacity=".22" />
         <stop offset="1" stop-color="#f4b63f" stop-opacity="0" />
       </radialGradient>
     </defs>
     <rect width="1200" height="760" fill="url(#sky)" />
     {#each stars as st}
-      <rect x={st.x} y={st.y} width={st.s} height={st.s} fill="#dfe6ff" opacity={st.o} />
+      <rect x={st.x} y={st.y} width={st.s} height={st.s} fill="#ffe9c4" opacity={st.o} />
     {/each}
-    <!-- The scene is pinned to the bottom: in a wide window the moon rises under the header, behind a side panel. -->
-    <g class="moon" class:away={app.page !== 'play'}>
-      <circle cx="1068" cy="162" r="110" fill="url(#moonglow)" />
-      <g transform="translate(1046 140)">
-        <rect width="44" height="44" fill="#f1ead0" />
-        <rect x="8" y="8" width="10" height="10" fill="#d9d0b0" />
-        <rect x="26" y="24" width="10" height="8" fill="#d9d0b0" />
-        <rect x="12" y="30" width="6" height="6" fill="#e3dbbd" />
+    <!-- The scene is pinned to the bottom: the sun sets behind the far hills, on the right, behind a side panel. -->
+    <g class="sun" class:away={app.page !== 'play'}>
+      <circle cx="1060" cy="390" r="170" fill="url(#sunglow)" />
+      <g transform="translate(1024 354)">
+        <rect width="72" height="72" fill="#ffb347" />
+        <rect x="8" y="8" width="56" height="56" fill="#ffc861" />
+        <rect x="16" y="16" width="16" height="12" fill="#ffe08f" />
       </g>
     </g>
     <rect x="560" y="420" width="640" height="340" fill="url(#warm)" />
@@ -101,7 +102,7 @@
     <div class="left">
       <div class="brand">
         <Logo />
-        <span>WCraft</span>
+        <span>KOLHOZ</span>
       </div>
     </div>
 
@@ -203,10 +204,10 @@
     pointer-events: none;
     shape-rendering: crispEdges;
   }
-  .moon {
+  .sun {
     transition: opacity 0.25s;
   }
-  .moon.away {
+  .sun.away {
     opacity: 0;
   }
 
@@ -300,7 +301,7 @@
     position: absolute;
     inset: 0;
     z-index: 3;
-    background: rgba(4, 7, 15, 0.6);
+    background: rgba(10, 8, 4, 0.6);
     animation: fade 0.18s;
     cursor: default;
   }

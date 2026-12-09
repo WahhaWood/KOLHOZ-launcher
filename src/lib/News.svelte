@@ -65,7 +65,7 @@
     display: grid;
     place-items: center;
     padding: 24px 16px;
-    background: rgba(4, 7, 16, 0.6);
+    background: rgba(10, 8, 4, 0.6);
     backdrop-filter: blur(3px);
   }
   .sheet {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import logo from '../assets/kolhoz-logo.webp'
   import { api } from '../lib/api'
   import Character from '../lib/Character.svelte'
   import Face from '../lib/Face.svelte'
@@ -131,7 +132,7 @@
 
 <div class="home">
   <section class="info">
-    <h1>WCraft</h1>
+    <h1><img src={logo} alt="KOLHOZ" /></h1>
 
     <div class="status" class:off={server === 'offline'}>
       {#if server === null}
@@ -173,7 +174,7 @@
       <div class="skeleton"></div>
     {:else if !s.account}
       <div class="first">
-        <b>{register ? 'Создай аккаунт WCraft' : 'Войди в аккаунт WCraft'}</b>
+        <b>{register ? 'Создай аккаунт KOLHOZ' : 'Войди в аккаунт KOLHOZ'}</b>
         <span>{register ? 'Ник увидят другие игроки. Пароль защищает его от чужих.' : 'Ник и пароль, с которыми регистрировался.'}</span>
       </div>
       <div class="first-form">
@@ -309,11 +310,12 @@
     align-self: center;
     padding: 0 0 40px 36px;
   }
-  h1 {
-    font: 700 104px/0.95 var(--pixel);
-    letter-spacing: 0.01em;
-    color: #f4f1e6;
-    text-shadow: 6px 6px 0 #1c2b55;
+  h1 img {
+    display: block;
+    width: min(100%, 500px);
+    height: auto;
+    margin-left: -10px;
+    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
   }
   .status {
     margin-top: 26px;
@@ -323,7 +325,7 @@
     height: 36px;
     padding: 0 14px;
     border-radius: 6px;
-    background: rgba(6, 10, 22, 0.55);
+    background: rgba(16, 12, 7, 0.6);
     border: 1px solid var(--stroke);
     color: var(--ink-soft);
   }
@@ -433,7 +435,7 @@
     gap: 16px;
     padding: 0 14px 0 14px;
     border-radius: 14px;
-    background: rgba(9, 13, 28, 0.88);
+    background: rgba(24, 19, 11, 0.88);
     border: 1px solid var(--stroke);
     box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(14px);

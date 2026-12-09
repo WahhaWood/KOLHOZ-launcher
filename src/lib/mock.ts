@@ -352,7 +352,7 @@ const commands: Record<string, (args: any) => unknown> = {
   resources_open_dir: () => {},
   mods_list: () => [
     { ...shaders[0], id: 'lambdynamiclights.jar', name: 'LambDynamicLights', summary: 'Свет от факела в руке', description: '', authors: [], icon: null, screenshots: [], categories: [], local: true, file: 'lambdynamiclights.jar', installed_version: null, enabled: true },
-    { ...shaders[0], id: 'sodium.jar', name: 'Sodium', summary: 'Быстрая отрисовка', description: '', authors: [], icon: null, screenshots: [], categories: ['в сборке WCraft'], local: true, file: 'sodium.jar', installed_version: null, enabled: true, pack: true },
+    { ...shaders[0], id: 'sodium.jar', name: 'Sodium', summary: 'Быстрая отрисовка', description: '', authors: [], icon: null, screenshots: [], categories: ['в сборке KOLHOZ'], local: true, file: 'sodium.jar', installed_version: null, enabled: true, pack: true },
   ],
   mods_set: () => {},
   mods_remove: () => {},

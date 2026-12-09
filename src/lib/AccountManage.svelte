@@ -181,7 +181,7 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(4, 7, 16, 0.6);
+    background: rgba(10, 8, 4, 0.6);
     backdrop-filter: blur(3px);
   }
   .sheet {

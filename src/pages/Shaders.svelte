@@ -116,7 +116,7 @@
   const compact = new Intl.NumberFormat('ru', { notation: 'compact', maximumFractionDigits: 1 })
   /** The installed entry for a pack of any tab: its file is what turns on and off. */
   const installed = (s: Shader) => (s.file ? list?.find((l) => l.file === s.file) : undefined)
-  const origin = (s: Shader) => (s.pack ? 'В сборке WCraft' : s.modrinth ? 'С Modrinth' : 'Свой файл')
+  const origin = (s: Shader) => (s.pack ? 'В сборке KOLHOZ' : s.modrinth ? 'С Modrinth' : 'Свой файл')
 
   async function load() {
     try {
@@ -300,7 +300,7 @@
           <div class="actions">
             {#if tab === 'modrinth'}
               {#if s.file}
-                <button class="btn" onclick={() => ((tab = 'mine'), (selectedId = s.file))}><Icon name="check" /> {installed(s)?.pack ? 'Уже в сборке WCraft' : 'Установлен, открыть в «Мои»'}</button>
+                <button class="btn" onclick={() => ((tab = 'mine'), (selectedId = s.file))}><Icon name="check" /> {installed(s)?.pack ? 'Уже в сборке KOLHOZ' : 'Установлен, открыть в «Мои»'}</button>
               {:else}
                 <button class="btn primary" disabled={locked} onclick={() => mrInstall(s)}>
                   {#if busy === s.id}<span class="spinner dark"></span> Скачиваю…{:else}<Icon name="download" /> Установить и включить{/if}
@@ -308,7 +308,7 @@
               {/if}
               <button class="btn ghost" onclick={() => api.openLink(s.page)}><Icon name="link" /> Modrinth</button>
             {:else if s.pack}
-              <p class="meta">Мод сборки WCraft: лаунчер ставит и обновляет его сам.</p>
+              <p class="meta">Мод сборки KOLHOZ: лаунчер ставит и обновляет его сам.</p>
             {:else if s.enabled}
               <button class="btn" disabled={locked} onclick={() => act(s.id, () => turnOff(s))}>
                 {#if busy === s.id}<span class="spinner"></span>{/if} Выключить
@@ -491,7 +491,7 @@
     max-height: 46vh;
     border-radius: 12px;
     overflow: hidden;
-    background: linear-gradient(180deg, #1b2a4f, #111a31);
+    background: linear-gradient(180deg, #2c2414, #1a150c);
     box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8), inset 0 0 0 1px var(--rule);
   }
   .shot > img {
@@ -515,7 +515,7 @@
     z-index: 100;
     display: grid;
     place-items: center;
-    background: rgba(2, 4, 10, 0.94);
+    background: rgba(8, 6, 3, 0.94);
     animation: appear 0.15s;
   }
   .zoom-bg {
@@ -594,7 +594,7 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: rgba(4, 7, 15, 0.55);
+    background: rgba(10, 8, 4, 0.55);
     color: #fff;
     opacity: 0;
     transition: opacity 0.15s, background 0.12s;
@@ -603,7 +603,7 @@
     opacity: 1;
   }
   .arrow:hover {
-    background: rgba(4, 7, 15, 0.8);
+    background: rgba(10, 8, 4, 0.8);
   }
   .arrow.prev {
     left: 10px;
@@ -725,7 +725,7 @@
     min-height: 0;
     margin: 0 20px 20px 0;
     border-radius: 14px;
-    background: rgba(9, 13, 28, 0.94);
+    background: rgba(24, 19, 11, 0.94);
     border: 1px solid var(--stroke);
     box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(14px);
@@ -852,7 +852,7 @@
     overflow: hidden;
     display: grid;
     place-items: center;
-    background: linear-gradient(180deg, #1b2a4f, #111a31);
+    background: linear-gradient(180deg, #2c2414, #1a150c);
     color: var(--muted);
     box-shadow: inset 0 0 0 1px var(--rule);
   }

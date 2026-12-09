@@ -1,8 +1,8 @@
-# WCraft Launcher: разработка
+# KOLHOZ Launcher: разработка
 
 Для игроков есть [README](../README.md). Здесь сборка и устройство. Лаунчер: Tauri 2 (Rust) + Svelte 5. Он сам ставит
 Minecraft с Fabric Loader (Java от Mojang, клиент, библиотеки, ассеты, профиль Fabric), кладёт моды пака, берёт сессию у
-сервиса аккаунтов и одной кнопкой доводит до игры на сервере WCraft.
+сервиса аккаунтов и одной кнопкой доводит до игры на сервере KOLHOZ.
 
 ## Команды
 
@@ -17,7 +17,7 @@ npx tauri build --bundles appimage > build.log 2>&1; tail -n 40 build.log
 
 `target/` в debug занимает несколько гигабайт; при нехватке места собирайте в tmpfs:
 `CARGO_TARGET_DIR=/tmp/wcraft-target npx tauri build ...`.
-Windows с Linux: `scripts/build-windows.sh` (в основном репозитории проекта) кладёт один файл `dist/WCraft.exe`.
+Windows с Linux: `scripts/build-windows.sh` (в основном репозитории проекта) кладёт один файл `dist/KOLHOZ.exe`.
 Цель MSVC через `cargo-xwin`, поэтому загрузчик WebView2 и vcruntime линкуются статически, DLL рядом не нужны.
 Без WebView2 Runtime лаунчер предлагает скачать установщик Microsoft.
 
@@ -53,8 +53,8 @@ Windows с Linux: `scripts/build-windows.sh` (в основном репозит
 
 Лаунчер открыт целиком. Секретов в нём нет: аккаунты, вайтлист, сессии и проверка версии лаунчера
 решаются на сервере, клиент ничему не доверяет. Самообновление проверяет Ed25519-подпись манифеста
-ключом WCraft (в `src-tauri/src/update.rs` лежит только публичный ключ), так что форк с чужим
-адресом на игроков WCraft не влияет. Официальные сборки — только из Releases этого репозитория.
+ключом KOLHOZ (в `src-tauri/src/update.rs` лежит только публичный ключ), так что форк с чужим
+адресом на игроков KOLHOZ не влияет. Официальные сборки — только из Releases этого репозитория.
 
 Скриншоты для README: `npx vite --port 1431 --strictPort`, затем `scripts/shot.sh play "page=play"` (ещё `skins`, `shaders&shaders`,
 `settings`, `play&fresh`; для шейдеров и скинов ждать 12-20 секунд). Скрипт снимает окно 1180×740 настоящим Firefox на отдельном

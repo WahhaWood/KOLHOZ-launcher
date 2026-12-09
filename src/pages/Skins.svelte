@@ -475,7 +475,7 @@
     margin-top: 12px;
   }
   .tools .segment {
-    background: rgba(6, 10, 22, 0.6);
+    background: rgba(16, 12, 7, 0.6);
   }
   .tools .btn {
     padding: 0 9px;
@@ -491,7 +491,7 @@
     min-height: 0;
     margin: 0 20px 20px 0;
     border-radius: 14px;
-    background: rgba(9, 13, 28, 0.94);
+    background: rgba(24, 19, 11, 0.94);
     border: 1px solid var(--stroke);
     box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(14px);
@@ -568,7 +568,7 @@
     position: relative;
     aspect-ratio: 15 / 19;
     border-radius: 10px;
-    background: linear-gradient(180deg, #1b2a4f, #111a31);
+    background: linear-gradient(180deg, #2c2414, #1a150c);
     overflow: hidden;
     box-shadow: inset 0 0 0 1px var(--rule);
     transition: transform 0.12s, box-shadow 0.12s;
@@ -600,7 +600,7 @@
     right: 0;
     bottom: 0;
     padding: 18px 8px 6px;
-    background: linear-gradient(transparent, rgba(4, 7, 15, 0.85));
+    background: linear-gradient(transparent, rgba(10, 8, 4, 0.85));
     font-size: 12px;
     font-weight: 500;
     text-align: left;

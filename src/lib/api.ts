@@ -15,7 +15,7 @@ export type Status = {
   server: string
   playing: boolean
   version: string
-  /** Names logged in to their WCraft account on this computer. */
+  /** Names logged in to their KOLHOZ account on this computer. */
   logged_in: string[]
 }
 export type ServerStatus = { online: number; max: number; version: string; ping_ms: number | null; players: string[] }
@@ -67,7 +67,7 @@ export type Shader = {
   file: string | null
   installed_version: string | null
   enabled: boolean
-  /** A mod the WCraft pack put in the game: listed, but only the launcher changes it. */
+  /** A mod the KOLHOZ pack put in the game: listed, but only the launcher changes it. */
   pack?: boolean
 }
 export type Kind = 'shader' | 'resource' | 'mod'

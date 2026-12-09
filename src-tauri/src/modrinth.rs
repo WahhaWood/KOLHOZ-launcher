@@ -17,7 +17,7 @@ const PAGE: usize = 20;
 
 fn get(url: &str) -> Result<ureq::Response, String> {
     ureq::get(url)
-        .set("User-Agent", "wcraft-launcher")
+        .set("User-Agent", "kolhoz-launcher")
         .timeout(Duration::from_secs(30))
         .call()
         .map_err(|e| format!("Modrinth не ответил: {e}"))

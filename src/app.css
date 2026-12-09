@@ -1,9 +1,9 @@
 :root {
-  --page: #0a1020;
-  --panel: #0f1628;
-  --ink: #eef2fa;
-  --ink-soft: #b4bdd0;
-  --muted: #7c87a0;
+  --page: #14100a;
+  --panel: #1b160e;
+  --ink: #f6f0e1;
+  --ink-soft: #cdc1a3;
+  --muted: #93876a;
   --rule: rgba(255, 255, 255, 0.075);
   --surface: rgba(255, 255, 255, 0.04);
   --surface-hi: rgba(255, 255, 255, 0.075);
@@ -11,7 +11,7 @@
   --accent: #f4b63f;
   --accent-ink: #2b1d02;
   --accent-soft: color-mix(in oklab, var(--accent) 70%, white);
-  --live: #5ee39a;
+  --live: #8fdc5a;
   --warn: #f2c46b;
   --danger: #ff8a8a;
   --font: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;

@@ -1,4 +1,4 @@
-# WCraft Launcher
+# KOLHOZ Launcher (repo and internal ids keep the old name WCraft)
 
 Public repo. Tauri 2 desktop launcher: Svelte 5 + TypeScript UI, Rust backend. Windows and Linux.
 

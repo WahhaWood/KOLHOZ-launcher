@@ -52,7 +52,7 @@ struct State_ {
     status: fabric::Status,
     playing: bool,
     version: &'static str,
-    /// Names logged in to their WCraft account here.
+    /// Names logged in to their KOLHOZ account here.
     logged_in: Vec<String>,
 }
 
@@ -66,7 +66,7 @@ fn status(tasks: State<Tasks>) -> State_ {
     }
 }
 
-/// Registers or logs in to a WCraft account, then plays as it on this computer.
+/// Registers or logs in to a KOLHOZ account, then plays as it on this computer.
 #[tauri::command(async)]
 fn auth(register: bool, name: String, password: String) -> Result<fabric::Account, String> {
     let name = auth::authenticate(register, &name, &password)?;
@@ -127,7 +127,7 @@ fn account_remove(name: String, offline: bool) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn sign_in() -> Result<(), String> {
-    Err("Вход через Microsoft не нужен: играйте с аккаунтом WCraft".into())
+    Err("Вход через Microsoft не нужен: играйте с аккаунтом KOLHOZ".into())
 }
 
 #[tauri::command(async)]
@@ -175,7 +175,7 @@ fn play(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
         Ok(Err(e)) if config::published().is_none() && config::pack().fabric.is_none_or(|f| f.injector.is_none()) => {
             *tasks.playing.lock().unwrap() = false;
             applog::line(&format!("play: no pack kept and refresh failed: {e}"));
-            return Err(format!("Не удалось получить сборку WCraft, проверьте интернет и попробуйте снова: {e}"));
+            return Err(format!("Не удалось получить сборку KOLHOZ, проверьте интернет и попробуйте снова: {e}"));
         }
         Ok(Err(e)) => emit("log", format!("Манифест сборки не обновлён: {e}").into()),
         Ok(Ok(changed)) => applog::line(&format!("play: pack {}", if changed { "updated" } else { "unchanged" })),
@@ -183,7 +183,7 @@ fn play(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
     applog::line(&format!("play: {}", applog::pack_summary()));
     let Some(account) = fabric::status().account else {
         *tasks.playing.lock().unwrap() = false;
-        return Err("Войдите в аккаунт WCraft".into());
+        return Err("Войдите в аккаунт KOLHOZ".into());
     };
     let ready = match fabric::setup(&emit) {
         Ok(ready) => ready,
@@ -638,8 +638,8 @@ fn webview_missing() -> bool {
         return false;
     }
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let text = wide("Для WCraft нужен Microsoft Edge WebView2 Runtime, а на этом компьютере его нет.\n\nСкачать установщик от Microsoft? После установки запустите WCraft снова.");
-    let title = wide("WCraft");
+    let text = wide("Для KOLHOZ нужен Microsoft Edge WebView2 Runtime, а на этом компьютере его нет.\n\nСкачать установщик от Microsoft? После установки запустите KOLHOZ снова.");
+    let title = wide("KOLHOZ");
     let answer = unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_YESNO | MB_ICONWARNING) };
     if answer == IDYES {
         let _ = tauri_plugin_opener::open_url("https://go.microsoft.com/fwlink/p/?LinkId=2124703", None::<&str>);
@@ -726,7 +726,7 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("failed to start WCraft launcher");
+        .expect("failed to start KOLHOZ launcher");
 }
 
 #[cfg(test)]

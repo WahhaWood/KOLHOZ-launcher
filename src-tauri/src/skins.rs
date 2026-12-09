@@ -137,7 +137,7 @@ pub struct CatalogPage {
 fn catalog_get(url: &str) -> Result<ureq::Response, String> {
     static AGENT: std::sync::OnceLock<ureq::Agent> = std::sync::OnceLock::new();
     AGENT
-        .get_or_init(|| ureq::AgentBuilder::new().user_agent("wcraft-launcher").timeout(Duration::from_secs(20)).build())
+        .get_or_init(|| ureq::AgentBuilder::new().user_agent("kolhoz-launcher").timeout(Duration::from_secs(20)).build())
         .get(url)
         .call()
         .map_err(|e| format!("Каталог скинов не ответил: {e}"))
