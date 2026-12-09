@@ -215,6 +215,10 @@ pub fn join(name: &str) -> Result<Option<Value>, String> {
     if let Some(packs) = resource_packs {
         body["resource_packs"] = json!(packs);
     }
+    // And the player's own mods, which the pack does not have.
+    if let Ok(dir) = crate::mods::dir() {
+        body["custom_mods"] = json!(crate::mods::report(&dir));
+    }
     match post("/api/join", body, Some(&token)) {
         Ok(reply) => Ok(Some(reply["session"].clone()).filter(|s| s["token"].is_string())),
         Err((401, _)) => {

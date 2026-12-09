@@ -142,6 +142,34 @@ fn found(dir: &Path) -> Vec<Found> {
     list
 }
 
+/// What the admins see in the panel when the game starts: the player's own mods in `dir` (all but the pack's), on
+/// and off, as `{"id","version","enabled"}`, the id and version from `fabric.mod.json` (a jar without one: its
+/// file name). Read here, without the network.
+pub fn report(dir: &Path) -> Vec<Value> {
+    let pack = pack_files(dir);
+    let mut seen = HashSet::new();
+    jars(dir)
+        .into_iter()
+        .filter(|f| !pack.contains(f))
+        .filter_map(|file| {
+            let meta = mod_json(&dir.join(&file));
+            let stem = file.trim_end_matches(OFF).trim_end_matches(".jar");
+            let id = report_id(meta["id"].as_str().unwrap_or(stem));
+            seen.insert(id.clone()).then(|| {
+                // The service takes up to 128 characters without control ones.
+                let version: String = text(&meta["version"]).chars().filter(|c| !c.is_control()).take(128).collect();
+                json!({ "id": id, "version": version, "enabled": !file.ends_with(OFF) })
+            })
+        })
+        .collect()
+}
+
+/// An id the service takes: lowercase letters, digits, `_` and `-`, at most 64.
+fn report_id(raw: &str) -> String {
+    let id: String = raw.to_lowercase().chars().map(|c| if c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' { c } else { '-' }).take(64).collect();
+    if id.is_empty() { "-".into() } else { id }
+}
+
 /// Modrinth project id → the file it is in the folder (the pack's mods too).
 pub fn installed() -> HashMap<String, String> {
     let Ok(dir) = dir() else { return HashMap::new() };
@@ -380,6 +408,33 @@ pub fn follow_game(dir: &Path, game: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn jar(path: &Path, mod_json: Option<&str>) {
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        if let Some(text) = mod_json {
+            zip.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    #[test]
+    fn the_report_has_the_player_s_own_mods() {
+        let dir = std::env::temp_dir().join(format!("wcraft-mods-report-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(crate::fabric::PLACED), "sodium.jar\n").unwrap();
+        jar(&dir.join("sodium.jar"), Some(r#"{"id":"sodium","version":"0.9.4"}"#));
+        jar(&dir.join("xray.jar"), Some(r#"{"id":"xray","version":"1.2"}"#));
+        jar(&dir.join("xray-copy.jar"), Some(r#"{"id":"xray","version":"1.1"}"#));
+        jar(&dir.join("Zoom Mod.jar.disabled"), None);
+        // By file name (`Z` before `x`); the second jar of one mod is left out.
+        assert_eq!(report(&dir), vec![
+            json!({ "id": "zoom-mod", "version": "", "enabled": false }),
+            json!({ "id": "xray", "version": "1.1", "enabled": true }),
+        ]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// Search, install with dependencies, turn off, remove: from the live Modrinth, in a data folder that has
     /// the WCraft instance (as `shaders::tests::shader_round_trip`):
