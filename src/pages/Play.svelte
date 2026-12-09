@@ -310,12 +310,12 @@
     align-self: center;
     padding: 0 0 40px 36px;
   }
+  /* No CSS filter here: in WebKitGTK it stops the WebGL player beside it from showing. */
   h1 img {
     display: block;
     width: min(100%, 500px);
     height: auto;
     margin-left: -10px;
-    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.45));
   }
   .status {
     margin-top: 26px;
