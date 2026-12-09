@@ -45,12 +45,19 @@ struct Item {
     sha1: Option<String>,
     size: u64,
     executable: bool,
+    /// Checked by its SHA-1 each time, not only by its size: the Java runtime, where one changed DLL of the right
+    /// size keeps the game from starting ("Could not resolve JDK_Canonicalize").
+    verify: bool,
 }
 
 impl Item {
     fn missing(&self) -> bool {
         match std::fs::metadata(&self.path) {
-            Ok(m) => self.size > 0 && m.len() != self.size,
+            Ok(m) if self.size > 0 && m.len() != self.size => true,
+            Ok(_) => match (&self.sha1, self.verify) {
+                (Some(sha1), true) => std::fs::read(&self.path).map_or(true, |b| sha1_hex(&b) != *sha1),
+                _ => false,
+            },
             Err(_) => true,
         }
     }
@@ -278,6 +285,7 @@ pub fn install_in(root: &Path, spec: &Spec, emit: &Emit) -> Result<Installed, St
         sha1: d["sha1"].as_str().map(String::from),
         size: d["size"].as_u64().unwrap_or(0),
         executable: false,
+        verify: false,
     };
     let client = root.join("versions").join(&spec.minecraft).join(format!("{}.jar", spec.minecraft));
     items.push(file(&version["downloads"]["client"], client.clone()));
@@ -296,6 +304,7 @@ pub fn install_in(root: &Path, spec: &Spec, emit: &Emit) -> Result<Installed, St
             sha1: lib["sha1"].as_str().map(String::from),
             size: lib["size"].as_u64().unwrap_or(0),
             executable: false,
+            verify: false,
         };
         keys.insert(library_key(name));
         classpath.push(item.path.clone());
@@ -335,6 +344,7 @@ pub fn install_in(root: &Path, spec: &Spec, emit: &Emit) -> Result<Installed, St
             sha1: Some(hash.into()),
             size: object["size"].as_u64().unwrap_or(0),
             executable: false,
+            verify: false,
         });
     }
 
@@ -356,6 +366,7 @@ pub fn install_in(root: &Path, spec: &Spec, emit: &Emit) -> Result<Installed, St
         match entry["type"].as_str() {
             Some("file") => items.push(Item {
                 executable: entry["executable"].as_bool().unwrap_or(false),
+                verify: true,
                 ..file(&entry["downloads"]["raw"], target)
             }),
             Some("directory") => std::fs::create_dir_all(&target).map_err(|e| format!("{}: {e}", target.display()))?,
