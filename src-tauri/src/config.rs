@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf, sync::LazyLock};
 
-/// What the launcher plays: baked in (`wcraft.json`), the game version and server overridden by the pack the
+/// What the launcher plays: baked in (`kolhoz.json`), the game version and server overridden by the pack the
 /// service published last.
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Pack {
@@ -32,7 +32,7 @@ pub struct Pack {
     /// The sources of the pack's client mods (`Published::mods_source`).
     #[serde(default)]
     pub mods_source: Option<crate::update::Release>,
-    /// The game on Fabric (`Published::fabric`); without a published one, `wcraft.json`'s versions and no files.
+    /// The game on Fabric (`Published::fabric`); without a published one, `kolhoz.json`'s versions and no files.
     #[serde(default)]
     pub fabric: Option<Fabric>,
 }
@@ -51,7 +51,7 @@ pub struct Fabric {
 }
 
 pub fn pack() -> Pack {
-    let mut pack: Pack = serde_json::from_str(include_str!("../wcraft.json")).expect("wcraft.json");
+    let mut pack: Pack = serde_json::from_str(include_str!("../kolhoz.json")).expect("kolhoz.json");
     if let Some(published) = published() {
         pack.horizon_version = published.horizon_version;
         pack.server = published.server;
@@ -111,11 +111,35 @@ pub fn save_published(pack: &Published) -> Result<(), String> {
 }
 
 pub fn data_dir() -> PathBuf {
-    let dir = std::env::var_os("WCRAFT_HOME").map(PathBuf::from).unwrap_or_else(|| {
-        dirs::data_dir().unwrap_or_else(std::env::temp_dir).join(option_env!("WCRAFT_DATA_NAME").unwrap_or("wcraft-launcher"))
-    });
+    let dir = std::env::var_os("KOLHOZ_HOME").map(PathBuf::from).unwrap_or_else(|| DEFAULT_DATA.clone());
     let _ = fs::create_dir_all(&dir);
     dir
+}
+
+/// Settled once per run, so every thread sees the same folder whether or not the old one could be renamed.
+static DEFAULT_DATA: LazyLock<PathBuf> = LazyLock::new(|| {
+    let base = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
+    match option_env!("KOLHOZ_DATA_NAME") {
+        Some(name) => base.join(name),
+        None if cfg!(test) => std::env::temp_dir().join("kolhoz-launcher-tests"), // never the player's own data
+        None => renamed(base.join("wcraft-launcher"), base.join("kolhoz-launcher")),
+    }
+});
+
+/// The launcher was WCraft up to 0.6.5: its `old` folder becomes `new`. While something holds it (Windows), `old`
+/// stays in use until a later start.
+pub fn renamed(old: PathBuf, new: PathBuf) -> PathBuf {
+    if !new.exists() && old.is_dir() && fs::rename(&old, &new).is_err() {
+        return old;
+    }
+    new
+}
+
+/// The webview's folders from when the app's id was `dev.wcraft.launcher`: only its caches.
+pub fn drop_old_webview_data() {
+    for base in [dirs::data_dir(), dirs::data_local_dir(), dirs::cache_dir(), dirs::config_dir()].into_iter().flatten() {
+        let _ = fs::remove_dir_all(base.join("dev.wcraft.launcher"));
+    }
 }
 
 /// Where the heavy part (the CLI's `horizon` and the game's `game` folders) lives: the player's choice or `data_dir()`.

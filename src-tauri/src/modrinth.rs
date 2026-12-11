@@ -213,8 +213,8 @@ mod tests {
     }
 
     /// Search, install, turn off and remove one shader and one resource pack from the live Modrinth,
-    /// in a data folder that has a WCraft instance (as `shaders::tests::shader_round_trip`):
-    /// `WCRAFT_HOME=<dir> HORIZON_LAUNCHER_TRASH=<dir>/trash cargo test -- --ignored modrinth_round_trip`
+    /// in a data folder that has a KOLHOZ instance (as `shaders::tests::shader_round_trip`):
+    /// `KOLHOZ_HOME=<dir> HORIZON_LAUNCHER_TRASH=<dir>/trash cargo test -- --ignored modrinth_round_trip`
     #[test]
     #[ignore]
     fn modrinth_round_trip() {

@@ -161,7 +161,7 @@ export const api = {
   openLink: (url: string) => call<void>('open_link', { url }),
   openDataDir: () => call<void>('open_data_dir'),
   storageOpen: () => call<void>('storage_open'),
-  /** Moves the game to `<folder>/wcraft-launcher` (empty: back to the default); resolves with the new location. */
+  /** Moves the game to `<folder>/kolhoz-launcher` (empty: back to the default); resolves with the new location. */
   storageSet: (folder: string) => call<string>('storage_set', { folder }),
   /** The system folder picker; null when cancelled. */
   pickFolder: async (): Promise<string | null> => {

@@ -41,8 +41,8 @@ const status: Status = {
   installed: !fresh,
   prepared: !fresh,
   instance: !fresh,
-  pack: { server: 'play.wcraft.dev', horizon_version: 'nightly-2026-11-13-9f42064', instance: 'WCraft', auth: 'http://127.0.0.1:8095' },
-  server: 'play.wcraft.dev',
+  pack: { server: 'play.kolhoz.example', horizon_version: 'nightly-2026-11-13-9f42064', instance: 'KOLHOZ', auth: 'http://127.0.0.1:8095', fabric: { minecraft: '26.4', loader: '0.20.1', mods: [{ name: 'iris-fabric.jar' }] } },
+  server: 'play.kolhoz.example',
   playing: false,
   version: '0.1.0',
   logged_in: fresh ? [] : ['Wahha'],
@@ -365,7 +365,7 @@ const commands: Record<string, (args: any) => unknown> = {
   storage_open: () => {},
   pick_folder: () => '/mnt/games',
   storage_set: (a) => {
-    settings.storage = a.folder ? `${a.folder}/wcraft-launcher` : ''
+    settings.storage = a.folder ? `${a.folder}/kolhoz-launcher` : ''
     return settings.storage
   },
 }

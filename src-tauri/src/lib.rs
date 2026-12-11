@@ -266,7 +266,7 @@ fn settings_set(mut settings: config::Settings) -> Result<(), String> {
 /// Folders of the heavy part, the ones `storage_set` moves.
 const STORAGE_PARTS: [&str; 3] = ["horizon", "game", "fabric"];
 
-/// Moves the game and the CLI's data to `<folder>/wcraft-launcher` (empty `folder`: back to the launcher's own
+/// Moves the game and the CLI's data to `<folder>/kolhoz-launcher` (empty `folder`: back to the launcher's own
 /// folder) and remembers it. Returns the new location, empty for the default one.
 #[tauri::command(async)]
 fn storage_set(folder: String, tasks: State<Tasks>) -> Result<String, String> {
@@ -279,7 +279,7 @@ fn storage_set(folder: String, tasks: State<Tasks>) -> Result<String, String> {
     let folder = folder.trim();
     let (from, to) = (config::storage_dir(), match folder {
         "" => config::data_dir(),
-        f => std::path::PathBuf::from(f).join(option_env!("WCRAFT_DATA_NAME").unwrap_or("wcraft-launcher")),
+        f => std::path::PathBuf::from(f).join(option_env!("KOLHOZ_DATA_NAME").unwrap_or("kolhoz-launcher")),
     });
     let same = |a: &std::path::Path, b: &std::path::Path| a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b) || a == b;
     if same(&from, &to) {
@@ -653,6 +653,7 @@ pub fn run() {
         return;
     }
     update::clean_up();
+    config::drop_old_webview_data();
     applog::start();
     // In the background: the window starts on the kept pack, and Play asks again anyway.
     std::thread::spawn(update::refresh_pack);
@@ -735,7 +736,7 @@ mod tests {
 
     #[test]
     fn move_dir_moves_and_refuses_existing_target() {
-        let root = std::env::temp_dir().join(format!("wcraft-move-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("kolhoz-move-{}", std::process::id()));
         let (from, to) = (root.join("a"), root.join("b"));
         std::fs::create_dir_all(from.join("x/y")).unwrap();
         std::fs::write(from.join("x/y/f.txt"), "hi").unwrap();
@@ -750,7 +751,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    /// Pings wcraft.json's server through its tunnel: `cargo test -- --ignored live_server`.
+    /// Pings kolhoz.json's server through its tunnel: `cargo test -- --ignored live_server`.
     #[test]
     #[ignore]
     fn live_server_answers_ping() {
@@ -785,8 +786,8 @@ mod tests {
     #[test]
     fn skins_are_kept_checked_and_removed() {
         let _guard = TEST_LOCK.lock().unwrap();
-        let home = std::env::temp_dir().join(format!("wcraft-test-{}", std::process::id()));
-        std::env::set_var("WCRAFT_HOME", &home);
+        let home = std::env::temp_dir().join(format!("kolhoz-test-{}", std::process::id()));
+        std::env::set_var("KOLHOZ_HOME", &home);
         assert!(skins::add("x", "classic", b"not a png").is_err());
         let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
         png.extend([0, 0, 0, 64, 0, 0, 0, 64, 8, 6, 0, 0, 0]);
@@ -803,19 +804,19 @@ mod tests {
         assert_eq!(defaults.len(), 9);
         assert!(defaults.iter().any(|s| s.id == "default:alex" && s.model == "slim"));
         let _ = std::fs::remove_dir_all(home);
-        std::env::remove_var("WCRAFT_HOME");
+        std::env::remove_var("KOLHOZ_HOME");
     }
 
     /// Against an accounts service with skins:
-    /// `WCRAFT_AUTH_URL=http://127.0.0.1:8095 cargo test -- --ignored skins_round_trip`.
+    /// `KOLHOZ_AUTH_URL=http://127.0.0.1:8095 cargo test -- --ignored skins_round_trip`.
     #[test]
     #[ignore]
     fn skins_round_trip() {
         use sha2::{Digest, Sha256};
         const ALEX: &[u8] = include_bytes!("../skins/alex.png");
         let _guard = TEST_LOCK.lock().unwrap();
-        let home = std::env::temp_dir().join(format!("wcraft-skins-{}", std::process::id()));
-        std::env::set_var("WCRAFT_HOME", &home);
+        let home = std::env::temp_dir().join(format!("kolhoz-skins-{}", std::process::id()));
+        std::env::set_var("KOLHOZ_HOME", &home);
         let name = format!("S{}", std::process::id() % 1_000_000);
         auth::authenticate(true, &name, "secret1").unwrap();
         let id = skins::add("Alex", "slim", ALEX).unwrap();
@@ -831,7 +832,7 @@ mod tests {
         assert!(!skins::sync().unwrap().iter().any(|p| p.name == name));
         auth::logout(&name).unwrap();
         let _ = std::fs::remove_dir_all(home);
-        std::env::remove_var("WCRAFT_HOME");
+        std::env::remove_var("KOLHOZ_HOME");
     }
 
     /// `cargo test -- --ignored auth_round_trip`.
@@ -839,8 +840,8 @@ mod tests {
     #[ignore]
     fn auth_round_trip() {
         let _guard = TEST_LOCK.lock().unwrap();
-        let home = std::env::temp_dir().join(format!("wcraft-auth-{}", std::process::id()));
-        std::env::set_var("WCRAFT_HOME", &home);
+        let home = std::env::temp_dir().join(format!("kolhoz-auth-{}", std::process::id()));
+        std::env::set_var("KOLHOZ_HOME", &home);
         let name = format!("T{}", std::process::id() % 1_000_000);
         assert_eq!(auth::authenticate(true, &name, "secret1").unwrap(), name);
         assert_eq!(auth::authenticate(true, &name, "secret1").unwrap_err(), "Этот ник уже занят");
@@ -851,7 +852,7 @@ mod tests {
         auth::logout(&name).unwrap();
         assert!(auth::join(&name).unwrap_err().starts_with("Войдите в аккаунт"));
         let _ = std::fs::remove_dir_all(home);
-        std::env::remove_var("WCRAFT_HOME");
+        std::env::remove_var("KOLHOZ_HOME");
     }
 
 

@@ -494,7 +494,7 @@ fn pack_file(root: &Path, release: &Release, emit: &Emit) -> Result<PathBuf, Str
 
 /// The list of the mods this launcher put in a `mods` folder, so the next pack's take their place and the
 /// player's own stay.
-pub(crate) const PLACED: &str = ".wcraft-pack";
+pub(crate) const PLACED: &str = ".kolhoz-pack";
 
 /// Puts the pack's mods in `mods`, taking away those an earlier pack put there and this one has not.
 fn place_mods(mods_dir: &Path, files: &[PathBuf]) -> Result<(), String> {
@@ -514,6 +514,22 @@ fn place_mods(mods_dir: &Path, files: &[PathBuf]) -> Result<(), String> {
         }
     }
     std::fs::write(&list, names.join("\n")).map_err(err)
+}
+
+/// The folder the game plays in. The launcher was WCraft up to 0.6.5: the folder and the marks in its `mods` from
+/// then take their new names here.
+pub(crate) fn instance_dir(root: &Path, name: &str) -> PathBuf {
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let all = root.join("instances");
+    let dir = crate::config::renamed(all.join("WCraft"), all.join(name));
+    for (old, new) in [(".wcraft-pack", PLACED), (".wcraft-game", crate::mods::GAME)] {
+        let old = dir.join("mods").join(old);
+        if old.is_file() {
+            let _ = std::fs::rename(&old, old.with_file_name(new));
+        }
+    }
+    dir
 }
 
 /// The pack's game, installed with its files, ready for `play`.
@@ -536,7 +552,7 @@ pub fn setup(emit: &Emit) -> Result<Ready, String> {
     emit("step", Value::String("Скачиваю моды".into()));
     let injector = fabric.injector.as_ref().map(|r| pack_file(&root, r, emit)).transpose()?;
     let mods = fabric.mods.iter().map(|r| pack_file(&root, r, emit)).collect::<Result<Vec<_>, _>>()?;
-    let game_dir = root.join("instances").join(&pack.instance);
+    let game_dir = instance_dir(&root, &pack.instance);
     place_mods(&game_dir.join("mods"), &mods)?;
     for off in crate::mods::follow_game(&game_dir.join("mods"), &fabric.minecraft) {
         emit("log", Value::String(format!("Мод {off} не вышел под Minecraft {}, выключен", fabric.minecraft)));
@@ -691,7 +707,7 @@ mod tests {
 
     #[test]
     fn mods_follow_the_pack() {
-        let dir = std::env::temp_dir().join(format!("wcraft-place-mods-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kolhoz-place-mods-{}", std::process::id()));
         let (files, mods) = (dir.join("files"), dir.join("mods"));
         std::fs::create_dir_all(&files).unwrap();
         std::fs::create_dir_all(&mods).unwrap();
@@ -709,22 +725,43 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// `play` as the Play button runs it: the published pack (`pack.json` in `WCRAFT_HOME`, from release-pack.sh
-    /// --fabric…), its files from the accounts service at `WCRAFT_AUTH_URL`, a session for `WCRAFT_FABRIC_NAME`
+    #[test]
+    fn old_instance_keeps_its_files() {
+        let root = std::env::temp_dir().join(format!("kolhoz-instance-{}", std::process::id()));
+        let old = root.join("instances/WCraft");
+        std::fs::create_dir_all(old.join("mods")).unwrap();
+        std::fs::write(old.join("options.txt"), "fov:1").unwrap();
+        std::fs::write(old.join("mods/.wcraft-pack"), "a.jar").unwrap();
+        std::fs::write(old.join("mods/.wcraft-game"), "26.4").unwrap();
+        let dir = instance_dir(&root, "KOLHOZ");
+        assert_eq!(dir, root.join("instances/KOLHOZ"));
+        assert!(!old.exists());
+        assert_eq!(std::fs::read_to_string(dir.join("options.txt")).unwrap(), "fov:1");
+        assert_eq!(std::fs::read_to_string(dir.join("mods").join(PLACED)).unwrap(), "a.jar");
+        assert_eq!(std::fs::read_to_string(dir.join("mods").join(crate::mods::GAME)).unwrap(), "26.4");
+        // A second start, and a folder left over beside the new one, change nothing.
+        std::fs::create_dir_all(&old).unwrap();
+        assert_eq!(instance_dir(&root, "KOLHOZ"), dir);
+        assert!(old.exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// `play` as the Play button runs it: the published pack (`pack.json` in `KOLHOZ_HOME`, from release-pack.sh
+    /// --fabric…), its files from the accounts service at `KOLHOZ_AUTH_URL`, a session for `KOLHOZ_FABRIC_NAME`
     /// (logged in: `auth.json`), the game joining the pack's server; returns when the game is closed:
-    /// `WCRAFT_HOME=<dir> WCRAFT_AUTH_URL=http://127.0.0.1:<port> WCRAFT_FABRIC_NAME=<name> cargo test -- --ignored --nocapture plays_the_pack`
+    /// `KOLHOZ_HOME=<dir> KOLHOZ_AUTH_URL=http://127.0.0.1:<port> KOLHOZ_FABRIC_NAME=<name> cargo test -- --ignored --nocapture plays_the_pack`
     #[test]
     #[ignore]
     fn plays_the_pack() {
-        let name = std::env::var("WCRAFT_FABRIC_NAME").expect("WCRAFT_FABRIC_NAME");
+        let name = std::env::var("KOLHOZ_FABRIC_NAME").expect("KOLHOZ_FABRIC_NAME");
         let emit: Emit = Arc::new(|kind, value| {
             if kind != "progress" {
                 println!("{kind}: {value}");
             }
         });
-        // With WCRAFT_FABRIC_CANCEL=<seconds>, the Cancel button that long after the start: the game must end.
+        // With KOLHOZ_FABRIC_CANCEL=<seconds>, the Cancel button that long after the start: the game must end.
         static SLOT: Slot = Mutex::new(None);
-        if let Ok(after) = std::env::var("WCRAFT_FABRIC_CANCEL") {
+        if let Ok(after) = std::env::var("KOLHOZ_FABRIC_CANCEL") {
             let after = Duration::from_secs(after.parse().unwrap());
             std::thread::spawn(move || {
                 std::thread::sleep(after);
@@ -736,13 +773,13 @@ mod tests {
         play(setup(&emit).unwrap(), &name, &SLOT, &emit).unwrap();
     }
 
-    /// Installs 26.4 with Fabric Loader 0.20.1 into `WCRAFT_FABRIC_ROOT` (about 1 GB, kept between runs) and,
-    /// with `WCRAFT_FABRIC_SERVER=host:port`, starts it joining there as `WCRAFT_FABRIC_NAME` (default Tester):
-    /// `WCRAFT_FABRIC_ROOT=<dir> cargo test -- --ignored --nocapture installs_and_starts`
+    /// Installs 26.4 with Fabric Loader 0.20.1 into `KOLHOZ_FABRIC_ROOT` (about 1 GB, kept between runs) and,
+    /// with `KOLHOZ_FABRIC_SERVER=host:port`, starts it joining there as `KOLHOZ_FABRIC_NAME` (default Tester):
+    /// `KOLHOZ_FABRIC_ROOT=<dir> cargo test -- --ignored --nocapture installs_and_starts`
     #[test]
     #[ignore]
     fn installs_and_starts() {
-        let root = PathBuf::from(std::env::var("WCRAFT_FABRIC_ROOT").expect("WCRAFT_FABRIC_ROOT"));
+        let root = PathBuf::from(std::env::var("KOLHOZ_FABRIC_ROOT").expect("KOLHOZ_FABRIC_ROOT"));
         let emit: Emit = Arc::new(|kind, value| {
             if kind != "progress" {
                 println!("{kind}: {value}");
@@ -755,8 +792,8 @@ mod tests {
         let again = std::time::Instant::now();
         install_in(&root, &spec, &emit).unwrap();
         println!("checked again in {:?}", again.elapsed());
-        let Ok(server) = std::env::var("WCRAFT_FABRIC_SERVER") else { return };
-        let name = std::env::var("WCRAFT_FABRIC_NAME").unwrap_or("Tester".into());
+        let Ok(server) = std::env::var("KOLHOZ_FABRIC_SERVER") else { return };
+        let name = std::env::var("KOLHOZ_FABRIC_NAME").unwrap_or("Tester".into());
         let uuid = offline_uuid(&name);
         let game_dir = root.join("instances/test");
         let launch = Launch {
@@ -765,7 +802,7 @@ mod tests {
             token: "0",
             server: Some(&server),
             game_dir: &game_dir,
-            agents: std::env::var("WCRAFT_FABRIC_AGENT").ok().into_iter().collect(),
+            agents: std::env::var("KOLHOZ_FABRIC_AGENT").ok().into_iter().collect(),
             jvm_args: vec!["-Xmx2G".into()],
             game_args: Vec::new(),
         };

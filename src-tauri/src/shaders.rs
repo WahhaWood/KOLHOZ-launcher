@@ -1,4 +1,4 @@
-//! Shader packs of the WCraft instance on Fabric: Iris reads the `.zip` files (or folders) of the
+//! Shader packs of the KOLHOZ instance on Fabric: Iris reads the `.zip` files (or folders) of the
 //! instance's `shaderpacks/`, and which one is on is `shaderPack` with `enableShaders` in its
 //! `config/iris.properties` (one at most). The catalog is Modrinth's (`modrinth.rs`); packs added
 //! from a file are listed the same way.
@@ -35,10 +35,10 @@ pub struct Shader {
     pub pack: bool,
 }
 
-/// The WCraft instance: its name and the game folder Fabric plays in (`fabric::setup`).
+/// The KOLHOZ instance: its name and the game folder Fabric plays in (`fabric::setup`).
 pub fn instance() -> Result<(String, PathBuf), String> {
     let name = config::pack().instance;
-    let home = crate::fabric::root().join("instances").join(&name);
+    let home = crate::fabric::instance_dir(&crate::fabric::root(), &name);
     Ok((name, home))
 }
 
@@ -226,7 +226,7 @@ pub(crate) mod tests {
     }
 
     /// Add, turn on, switch, turn off and remove in a scratch data folder:
-    /// `WCRAFT_HOME=<dir> cargo test -- --ignored shader_round_trip`
+    /// `KOLHOZ_HOME=<dir> cargo test -- --ignored shader_round_trip`
     #[test]
     #[ignore]
     fn shader_round_trip() {

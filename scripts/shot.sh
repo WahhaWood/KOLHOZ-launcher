@@ -11,7 +11,15 @@ user_pref("webgl.disabled", false);
 user_pref("gfx.webrender.software", true);
 user_pref("layers.acceleration.disabled", true);
 user_pref("layout.css.devPixelsPerPx", "1.0");
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("datareporting.policy.firstRunURL", "");
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("termsofuse.bypassNotification", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 JS
+mkdir "$prof/chrome"   # kiosk needs a window manager to hide the toolbars
+echo '#navigator-toolbox { display: none !important; }' > "$prof/chrome/userChrome.css"
 export DISPLAY=:97 MOZ_ENABLE_WAYLAND=0 WAYLAND_DISPLAY=
 Xvfb :97 -screen 0 1180x740x24 > /dev/null 2>&1 & x=$!
 sleep 1

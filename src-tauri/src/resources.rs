@@ -1,4 +1,4 @@
-//! Resource packs of the WCraft instance on Fabric: the `.zip` files and folders of its
+//! Resource packs of the KOLHOZ instance on Fabric: the `.zip` files and folders of its
 //! `resourcepacks/`, turned on and off in the game's `options.txt` (`resourcePacks`, several can be
 //! on; the last one is on top, so a pack turned on goes there), added from a file or from Modrinth
 //! (`modrinth.rs`).
@@ -91,7 +91,7 @@ pub fn folder() -> Result<PathBuf, String> {
 mod tests {
     use super::*;
 
-    /// `WCRAFT_HOME=<dir> cargo test -- --ignored resource_round_trip`
+    /// `KOLHOZ_HOME=<dir> cargo test -- --ignored resource_round_trip`
     #[test]
     #[ignore]
     fn resource_round_trip() {

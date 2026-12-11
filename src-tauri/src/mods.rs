@@ -1,4 +1,4 @@
-//! The player's own Fabric mods in the WCraft game's `mods/`: from Modrinth (a version built for the pack's
+//! The player's own Fabric mods in the KOLHOZ game's `mods/`: from Modrinth (a version built for the pack's
 //! Minecraft, with the mods it requires) or from a `.jar`. A mod turned off is `<file>.disabled`, which Fabric
 //! does not load. The pack's own mods (`fabric::PLACED`) are listed too, but only `fabric::setup` changes them.
 //! Which Modrinth project a file is comes from its SHA-1 (`/version_files`), so a jar dropped in the folder
@@ -15,7 +15,7 @@ use std::time::Duration;
 const API: &str = "https://api.modrinth.com/v2";
 const OFF: &str = ".disabled";
 /// The game version the mods folder was last made ready for.
-const GAME: &str = ".wcraft-game";
+pub(crate) const GAME: &str = ".kolhoz-game";
 const MAX_BYTES: u64 = 100 * 1024 * 1024;
 
 pub fn dir() -> Result<PathBuf, String> {
@@ -420,7 +420,7 @@ mod tests {
 
     #[test]
     fn the_report_has_the_player_s_own_mods() {
-        let dir = std::env::temp_dir().join(format!("wcraft-mods-report-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kolhoz-mods-report-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(crate::fabric::PLACED), "sodium.jar\n").unwrap();
@@ -437,8 +437,8 @@ mod tests {
     }
 
     /// Search, install with dependencies, turn off, remove: from the live Modrinth, in a data folder that has
-    /// the WCraft instance (as `shaders::tests::shader_round_trip`):
-    /// `WCRAFT_HOME=<dir> cargo test -- --ignored mod_round_trip`
+    /// the KOLHOZ instance (as `shaders::tests::shader_round_trip`):
+    /// `KOLHOZ_HOME=<dir> cargo test -- --ignored mod_round_trip`
     #[test]
     #[ignore]
     fn mod_round_trip() {
@@ -457,7 +457,7 @@ mod tests {
     }
 
     /// A mod for the old game is replaced by its build for the new one, a mod without one is turned off, the
-    /// pack's Fabric API is not downloaded again: `WCRAFT_HOME=<dir> cargo test -- --ignored follows_the_game`
+    /// pack's Fabric API is not downloaded again: `KOLHOZ_HOME=<dir> cargo test -- --ignored follows_the_game`
     #[test]
     #[ignore]
     fn follows_the_game() {

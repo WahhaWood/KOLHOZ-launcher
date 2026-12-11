@@ -1,10 +1,10 @@
 [package]
-name = "wcraft-launcher"
+name = "kolhoz-launcher"
 version = "0.6.5"
 edition = "2021"
 
 [lib]
-name = "wcraft_launcher"
+name = "kolhoz_launcher"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    wcraft_launcher::run()
+    kolhoz_launcher::run()
 }

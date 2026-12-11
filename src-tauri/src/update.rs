@@ -1,6 +1,6 @@
 //! Self-update. The accounts service serves the launcher's releases (`scripts/release-launcher.sh`):
 //! `/launcher/latest.json` names the newest version and its file per platform with SHA-256, and
-//! `/launcher/latest.json.sig` is the manifest's Ed25519 signature by the WCraft release key built in here.
+//! `/launcher/latest.json.sig` is the manifest's Ed25519 signature by the KOLHOZ release key built in here.
 //! A newer release replaces the file the launcher runs from: the .exe on Windows (the running one is
 //! renamed to `.old` and removed on the next start), the AppImage on Linux. Dev runs never update.
 //! The same folder holds `pack.json` (`scripts/release-pack.sh`): the game version and server to play, signed
@@ -17,7 +17,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The WCraft release key (horizon-cli/crates/horizon-release-sign/release-keys.txt).
+/// The KOLHOZ release key (horizon-cli/crates/horizon-release-sign/release-keys.txt).
 const KEY: &str = "/zyCdZeMkjIGoA/wHB2QWJ2MRoJtgCbBARgTLXoM6JM=";
 const KIND: &str = "wcraft-launcher";
 const PACK_KIND: &str = "wcraft-pack";
@@ -104,7 +104,7 @@ fn get(agent: &ureq::Agent, path: &str) -> Result<ureq::Response, String> {
     }
 }
 
-/// `path` and its `.sig` from the service, checked to be a `kind` manifest signed by the WCraft key.
+/// `path` and its `.sig` from the service, checked to be a `kind` manifest signed by the KOLHOZ key.
 pub(crate) fn fetch_signed<T: DeserializeOwned>(agent: &ureq::Agent, path: &str, kind: &str) -> Result<T, String> {
     let mut json = Vec::new();
     get(agent, path)?.into_reader().take(1 << 16).read_to_end(&mut json).map_err(|e| e.to_string())?;
@@ -341,7 +341,7 @@ mod tests {
         };
         let (good, good_server) = mirror(archive.clone(), Duration::from_millis(200));
         let (fast, fast_server) = mirror(archive[..256 * 1024].to_vec(), Duration::ZERO);
-        let file = std::env::temp_dir().join(format!("wcraft-mirror-test-{}.zip", std::process::id()));
+        let file = std::env::temp_dir().join(format!("kolhoz-mirror-test-{}.zip", std::process::id()));
         let attempts = std::cell::Cell::new(0);
         let result = download_from_mirrors(
             &agent(), vec![good, fast], &release, &file, &|done, _| {
@@ -370,7 +370,7 @@ mod tests {
     #[test]
     fn only_a_signed_launcher_manifest_passes() {
         // Signed by scripts/release-launcher.sh's openssl call with a throwaway key.
-        let dir = std::env::temp_dir().join(format!("wcraft-update-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kolhoz-update-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let key = dir.join("key.pem");
         let ok = |out: std::process::Output| assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
@@ -406,7 +406,7 @@ mod tests {
     }
 
     /// Against an accounts service with a newer release signed by scripts/release-launcher.sh (release build:
-    /// debug builds never update): `APPIMAGE=<a copy> WCRAFT_AUTH_URL=http://127.0.0.1:<port>
+    /// debug builds never update): `APPIMAGE=<a copy> KOLHOZ_AUTH_URL=http://127.0.0.1:<port>
     /// cargo test --release -- --ignored update_installs`
     #[test]
     #[ignore]
@@ -420,11 +420,11 @@ mod tests {
     }
 
     /// Against an accounts service with a pack published by scripts/release-pack.sh, in an empty data folder:
-    /// `WCRAFT_HOME=<empty dir> WCRAFT_AUTH_URL=http://127.0.0.1:<port> cargo test -- --ignored pack_refreshes`
+    /// `KOLHOZ_HOME=<empty dir> KOLHOZ_AUTH_URL=http://127.0.0.1:<port> cargo test -- --ignored pack_refreshes`
     #[test]
     #[ignore]
     fn pack_refreshes_from_the_service() {
-        assert!(config::published().is_none(), "WCRAFT_HOME must start empty");
+        assert!(config::published().is_none(), "KOLHOZ_HOME must start empty");
         assert!(refresh_pack().unwrap());
         let published = config::published().unwrap();
         let pack = config::pack();
@@ -441,9 +441,9 @@ mod tests {
 
     #[test]
     fn replace_swaps_the_file() {
-        let dir = std::env::temp_dir().join(format!("wcraft-replace-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kolhoz-replace-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        let (target, new) = (dir.join("WCraft.exe"), dir.join("WCraft.exe.new"));
+        let (target, new) = (dir.join("KOLHOZ.exe"), dir.join("KOLHOZ.exe.new"));
         fs::write(&target, "old").unwrap();
         fs::write(&new, "new").unwrap();
         replace(&target, &new).unwrap();

@@ -35,7 +35,7 @@
 
   // The player fills the height between the header and the dock.
   let winH = $state(740)
-  const charH = $derived(Math.max(360, Math.min(600, winH - 185)))
+  const charH = $derived(Math.max(360, Math.min(600, winH - 214)))
 
   let nick = $state('')
   let password = $state('')
@@ -268,7 +268,7 @@
         {:else if server === 'offline'}
           <p class="hint">Сервер не отвечает. Попробуй чуть позже или напиши администратору.</p>
         {:else}
-          <p class="hint">Всё готово. Версия {s.pack.horizon_version.replace(/^nightly-/, '')}</p>
+          <p class="hint">Всё готово. Minecraft {s.pack.fabric?.minecraft ?? '?'}</p>
         {/if}
       </div>
 

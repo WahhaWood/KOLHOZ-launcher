@@ -1,4 +1,4 @@
-//! News for players (WCraft `scripts/release-news.sh`): `/launcher/news.json`, signed like the pack, says what changed
+//! News for players (KOLHOZ `scripts/release-news.sh`): `/launcher/news.json`, signed like the pack, says what changed
 //! in the launcher and on the server. The launcher opens a window with the items not read on this computer yet
 //! (`news_seen.json`); an item about a launcher version waits until this launcher is that version.
 

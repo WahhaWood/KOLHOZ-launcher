@@ -337,7 +337,7 @@ pub fn publish_active() {
         let Some(acc) = crate::fabric::status().account else { return };
         if auth::token(&acc.name).is_some() {
             if let Err(e) = publish(&acc.name) {
-                eprintln!("wcraft: skin not published: {e}");
+                eprintln!("kolhoz: skin not published: {e}");
             }
         }
     });

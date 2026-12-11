@@ -1,4 +1,4 @@
-//! WCraft accounts (backend/auth): the server is in offline mode, so it lets a name in only after the
+//! KOLHOZ accounts (backend/auth): the server is in offline mode, so it lets a name in only after the
 //! launcher logged in to that account and said it is joining (`join`). Tokens are kept per name in
 //! `auth.json` in the launcher's folder.
 
@@ -28,9 +28,9 @@ pub fn token(name: &str) -> Option<String> {
     tokens().remove(name)
 }
 
-/// An endpoint of the accounts service, or of `WCRAFT_AUTH_URL` (a local service, tests).
+/// An endpoint of the accounts service, or of `KOLHOZ_AUTH_URL` (a local service, tests).
 pub fn url(path: &str) -> String {
-    let base = std::env::var("WCRAFT_AUTH_URL").unwrap_or_else(|_| base());
+    let base = std::env::var("KOLHOZ_AUTH_URL").unwrap_or_else(|_| base());
     format!("{}{path}", base.trim_end_matches('/'))
 }
 
@@ -59,7 +59,7 @@ fn base() -> String {
 }
 
 pub fn download_endpoints() -> Vec<String> {
-    match std::env::var("WCRAFT_AUTH_URL") {
+    match std::env::var("KOLHOZ_AUTH_URL") {
         Ok(url) => vec![url.trim_end_matches('/').to_owned()],
         Err(_) => endpoints(),
     }
