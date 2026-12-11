@@ -532,6 +532,31 @@ pub(crate) fn instance_dir(root: &Path, name: &str) -> PathBuf {
     dir
 }
 
+/// The map mod was `wcraft_map` before the rename: once the pack has `kolhoz_map`, the player's map, waypoints,
+/// settings and key bindings from then go under its names. What cannot be moved now is tried at the next start.
+fn adopt_map_files(game_dir: &Path) {
+    let has_map = std::fs::read_to_string(game_dir.join("mods").join(PLACED)).unwrap_or_default().contains("kolhoz_map");
+    if !has_map {
+        return;
+    }
+    let moved = |old: &str, new: &str| crate::config::renamed(game_dir.join(old), game_dir.join(new));
+    moved("wcraft_map", "kolhoz_map");
+    for (old, new) in [
+        ("kolhoz_map/waypoints/wcraft-hub.txt", "kolhoz_map/waypoints/kolhoz-hub.txt"),
+        ("kolhoz_map/waypoints/wcraft-arena.txt", "kolhoz_map/waypoints/kolhoz-arena.txt"),
+        ("config/wcraft_map.properties", "config/kolhoz_map.properties"),
+        ("config/wcraft_map.voicekeys", "config/kolhoz_map.voicekeys"),
+    ] {
+        moved(old, new);
+    }
+    let options = game_dir.join("options.txt");
+    let Ok(text) = std::fs::read_to_string(&options) else { return };
+    if text.contains("key.wcraft_map.") {
+        let new = game_dir.join("options.txt.new");
+        let _ = std::fs::write(&new, text.replace("key.wcraft_map.", "key.kolhoz_map.")).and_then(|()| std::fs::rename(&new, &options));
+    }
+}
+
 /// The pack's game, installed with its files, ready for `play`.
 pub struct Ready {
     installed: Installed,
@@ -554,6 +579,7 @@ pub fn setup(emit: &Emit) -> Result<Ready, String> {
     let mods = fabric.mods.iter().map(|r| pack_file(&root, r, emit)).collect::<Result<Vec<_>, _>>()?;
     let game_dir = instance_dir(&root, &pack.instance);
     place_mods(&game_dir.join("mods"), &mods)?;
+    adopt_map_files(&game_dir);
     for off in crate::mods::follow_game(&game_dir.join("mods"), &fabric.minecraft) {
         emit("log", Value::String(format!("Мод {off} не вышел под Minecraft {}, выключен", fabric.minecraft)));
     }
@@ -744,6 +770,31 @@ mod tests {
         assert_eq!(instance_dir(&root, "KOLHOZ"), dir);
         assert!(old.exists());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn old_map_files_follow_the_renamed_mod() {
+        let game = std::env::temp_dir().join(format!("kolhoz-map-{}", std::process::id()));
+        for dir in ["mods", "config", "wcraft_map/waypoints"] {
+            std::fs::create_dir_all(game.join(dir)).unwrap();
+        }
+        let write = |file: &str, text: &str| std::fs::write(game.join(file), text).unwrap();
+        let read = |file: &str| std::fs::read_to_string(game.join(file)).unwrap();
+        write("wcraft_map/waypoints/wcraft-hub.txt", "home");
+        write("config/wcraft_map.properties", "zoom=2");
+        write("options.txt", "fov:1\nkey_key.wcraft_map.map:key.keyboard.j\n");
+        write("mods/.kolhoz-pack", "fabric-0-wcraft_map-0.3.1.jar");
+        adopt_map_files(&game);
+        assert!(game.join("wcraft_map").exists(), "the old mod still reads them");
+        write("mods/.kolhoz-pack", "fabric-0-kolhoz_map-0.3.1.jar");
+        for _ in 0..2 {
+            adopt_map_files(&game);
+            assert!(!game.join("wcraft_map").exists());
+            assert_eq!(read("kolhoz_map/waypoints/kolhoz-hub.txt"), "home");
+            assert_eq!(read("config/kolhoz_map.properties"), "zoom=2");
+            assert_eq!(read("options.txt"), "fov:1\nkey_key.kolhoz_map.map:key.keyboard.j\n");
+        }
+        std::fs::remove_dir_all(&game).unwrap();
     }
 
     /// `play` as the Play button runs it: the published pack (`pack.json` in `KOLHOZ_HOME`, from release-pack.sh

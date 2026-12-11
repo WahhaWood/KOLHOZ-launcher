@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs;
 
-const KIND: &str = "wcraft-news";
+const KIND: &str = "kolhoz-news";
 
 #[derive(Deserialize)]
 struct Feed {

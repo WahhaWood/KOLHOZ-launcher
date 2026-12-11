@@ -1,4 +1,4 @@
-# KOLHOZ Launcher (formerly WCraft; signed manifest kinds, the domain and the endpoint repo keep the old name)
+# KOLHOZ Launcher (formerly WCraft)
 
 Public repo. Tauri 2 desktop launcher: Svelte 5 + TypeScript UI, Rust backend. Windows and Linux.
 

@@ -126,10 +126,10 @@ static DEFAULT_DATA: LazyLock<PathBuf> = LazyLock::new(|| {
     }
 });
 
-/// The launcher was WCraft up to 0.6.5: its `old` folder becomes `new`. While something holds it (Windows), `old`
+/// The launcher was WCraft up to 0.6.5: its `old` folder or file becomes `new`. While something holds it (Windows), `old`
 /// stays in use until a later start.
 pub fn renamed(old: PathBuf, new: PathBuf) -> PathBuf {
-    if !new.exists() && old.is_dir() && fs::rename(&old, &new).is_err() {
+    if !new.exists() && old.exists() && fs::rename(&old, &new).is_err() {
         return old;
     }
     new

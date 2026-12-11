@@ -19,8 +19,8 @@ use std::time::Duration;
 
 /// The KOLHOZ release key (horizon-cli/crates/horizon-release-sign/release-keys.txt).
 const KEY: &str = "/zyCdZeMkjIGoA/wHB2QWJ2MRoJtgCbBARgTLXoM6JM=";
-const KIND: &str = "wcraft-launcher";
-const PACK_KIND: &str = "wcraft-pack";
+const KIND: &str = "kolhoz-launcher";
+const PACK_KIND: &str = "kolhoz-pack";
 pub const PLATFORM: &str = if cfg!(windows) { "windows-x86_64" } else { "linux-x86_64" };
 /// No build comes near this; a bigger download is not ours.
 const MAX_SIZE: u64 = 512 << 20;
@@ -285,7 +285,8 @@ fn verify<T: DeserializeOwned>(json: &[u8], sig: &str, key: &str, kind: &str) ->
     let key = ed25519_dalek::VerifyingKey::from_bytes(&key).map_err(|_| bad())?;
     key.verify_strict(json, &ed25519_dalek::Signature::from_bytes(&sig)).map_err(|_| bad())?;
     let signed: Kind = serde_json::from_slice(json).map_err(|e| e.to_string())?;
-    if signed.kind != kind {
+    // Manifests say `wcraft-…` while launchers up to 0.6.6, which know only that name, are in use.
+    if signed.kind.replacen("wcraft-", "kolhoz-", 1) != kind {
         return Err(bad());
     }
     serde_json::from_slice(json).map_err(|e| e.to_string())
@@ -399,6 +400,9 @@ mod tests {
         let pack = r#"{"kind":"wcraft-pack","serial":1,"horizon_version":"v1","server":"a:1"}"#;
         let pack_sig = sign(pack);
         let published: config::Published = verify(pack.as_bytes(), &pack_sig, &pubkey, PACK_KIND).unwrap();
+        let renamed = pack.replace("wcraft-pack", "kolhoz-pack");
+        let renamed_sig = sign(&renamed);
+        assert!(verify::<config::Published>(renamed.as_bytes(), &renamed_sig, &pubkey, PACK_KIND).is_ok());
         assert_eq!((published.serial, published.horizon_version.as_str()), (1, "v1"));
         assert!(check(pack, &pack_sig, &pubkey).is_err());
         assert!(verify::<config::Published>(json.as_bytes(), &sig, &pubkey, PACK_KIND).is_err());
