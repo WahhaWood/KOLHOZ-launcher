@@ -301,7 +301,7 @@ mod tests {
     #[ignore]
     fn endpoint_is_the_live_service() {
         let url = super::published().expect("endpoint.json answers").0;
-        assert_eq!(url, "https://wcraft-play.duckdns.org");
+        assert_eq!(url, "https://kolhoz-play.duckdns.org");
         assert_eq!(ureq::get(&format!("{url}/api/skins")).call().unwrap().status(), 200);
     }
 }

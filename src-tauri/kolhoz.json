@@ -6,8 +6,9 @@
   "instance": "KOLHOZ",
   "fabric": { "minecraft": "26.4", "loader": "0.20.1" },
   "endpoint": "https://api.github.com/repos/WahhaWood/kolhoz-endpoint/contents/endpoint.json",
-  "auth": "https://wcraft-play.duckdns.org",
+  "auth": "https://kolhoz-play.duckdns.org",
   "mirrors": [
+    "https://wcraft-play.duckdns.org",
     "https://193-84-3-56.sslip.io",
     "https://31-77-127-75.sslip.io"
   ]
