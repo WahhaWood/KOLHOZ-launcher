@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(legacy.server(), "localhost:25565");
 
         let direct: Settings = serde_json::from_str(r#"{"connection_route":"direct"}"#).unwrap();
-        assert_eq!(direct.server(), "31.77.127.75:25565");
+        assert_eq!(direct.server(), "5.231.254.99:25565");
 
         let proxy: Settings = serde_json::from_str(r#"{"connection_route":"proxy"}"#).unwrap();
         assert_eq!(proxy.server(), "193.84.3.56:25565");

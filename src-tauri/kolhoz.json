@@ -1,6 +1,6 @@
 {
   "server": "193.84.3.56:25565",
-  "direct_server": "31.77.127.75:25565",
+  "direct_server": "5.231.254.99:25565",
   "proxy_server": "193.84.3.56:25565",
   "horizon_version": "nightly-2026-11-13-9f42064",
   "instance": "KOLHOZ",
@@ -10,6 +10,7 @@
   "mirrors": [
     "https://wcraft-play.duckdns.org",
     "https://193-84-3-56.sslip.io",
+    "https://5-231-254-99.sslip.io",
     "https://31-77-127-75.sslip.io"
   ]
 }
