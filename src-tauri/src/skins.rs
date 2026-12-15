@@ -110,9 +110,43 @@ fn check_png(png: &[u8]) -> Result<(), String> {
         return Err("Это не PNG".into());
     }
     let be = |i: usize| u32::from_be_bytes([png[i], png[i + 1], png[i + 2], png[i + 3]]);
-    match (be(16), be(20)) {
-        (64, 64) | (64, 32) => Ok(()),
-        (w, h) => Err(format!("Скин должен быть 64×64 или 64×32, а этот {w}×{h}")),
+    let (w, h) = (be(16), be(20));
+    if !matches!((w, h), (64, 64) | (64, 32)) {
+        return Err(format!("Скин должен быть 64×64 или 64×32, а этот {w}×{h}"));
+    }
+    // A browser draws a cut-off PNG as far as it goes; the game refuses it and shows the default skin.
+    let broken = || "Файл скина повреждён или обрезан: сохраните его заново".to_string();
+    let (mut at, mut image, mut complete) = (8, Vec::new(), false);
+    while at + 12 <= png.len() {
+        let len = be(at) as usize;
+        let data = png.get(at + 8..at + 8 + len).filter(|_| at + 12 + len <= png.len()).ok_or_else(broken)?;
+        match &png[at + 4..at + 8] {
+            b"IDAT" => image.extend_from_slice(data),
+            b"IEND" => {
+                complete = true;
+                break;
+            }
+            _ => {}
+        }
+        at += 12 + len;
+    }
+    if !complete {
+        return Err(broken());
+    }
+    let (depth, color, interlaced) = (png[24] as u64, png[25], png[28] != 0);
+    let channels = match color {
+        0 | 3 => 1,
+        4 => 2,
+        2 => 3,
+        6 => 4,
+        _ => return Err(broken()),
+    };
+    let row = 1 + (w as u64 * channels * depth).div_ceil(8);
+    let mut pixels = vec![0u8; 1 << 17];
+    let mut inflate = flate2::Decompress::new(true);
+    match inflate.decompress(&image, &mut pixels, flate2::FlushDecompress::Finish) {
+        Ok(flate2::Status::StreamEnd) if interlaced || inflate.total_out() == row * h as u64 => Ok(()),
+        _ => Err(broken()),
     }
 }
 
@@ -320,6 +354,8 @@ pub fn publish(name: &str) -> Result<(), String> {
     let reply = match active_skin_file() {
         Some((path, model)) => {
             let png = fs::read(&path).map_err(|e| e.to_string())?;
+            // Saved before the full check existed: the game would not show it.
+            check_png(&png)?;
             ureq::put(&auth::url(&format!("/api/skin?model={model}")))
                 .timeout(TIMEOUT)
                 .set("Authorization", &bearer)
@@ -392,4 +428,14 @@ pub fn players() -> BTreeMap<String, Skin> {
             Some((p.name, skin))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_default_skin_passes_the_full_check() {
+        for (name, _, png) in super::DEFAULTS {
+            assert!(super::check_png(png).is_ok(), "{name}");
+        }
+    }
 }

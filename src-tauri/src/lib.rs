@@ -789,9 +789,11 @@ mod tests {
         let home = std::env::temp_dir().join(format!("kolhoz-test-{}", std::process::id()));
         std::env::set_var("KOLHOZ_HOME", &home);
         assert!(skins::add("x", "classic", b"not a png").is_err());
-        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
-        png.extend([0, 0, 0, 64, 0, 0, 0, 64, 8, 6, 0, 0, 0]);
-        let id = skins::add("Мой скин", "slim", &png).unwrap();
+        let png = include_bytes!("../skins/alex.png");
+        // Cut short the way a player's skin reached the server: the window draws its top, the game nothing.
+        assert!(skins::add("x", "slim", &png[..png.len() * 3 / 4]).is_err());
+        assert!(skins::add("x", "slim", &png[..png.len() - 12]).is_err(), "without IEND");
+        let id = skins::add("Мой скин", "slim", png).unwrap();
         let lib = skins::library();
         assert_eq!(lib.active.as_deref(), Some(id.as_str()));
         assert_eq!((lib.saved.len(), lib.saved[0].model.as_str()), (1, "slim"));
