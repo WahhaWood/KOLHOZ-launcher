@@ -125,7 +125,11 @@ fn agent() -> ureq::Agent {
 }
 
 fn sha1_hex(bytes: &[u8]) -> String {
-    Sha1::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    hex(&Sha1::digest(bytes))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn get_bytes(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
@@ -476,11 +480,14 @@ impl Installed {
 
 /// A file of the pack (authlib-injector, a mod) in `root/files`, downloaded from the releases folder when missing.
 fn pack_file(root: &Path, release: &Release, emit: &Emit) -> Result<PathBuf, String> {
-    if release.name.is_empty() || release.name.contains(['/', '\\']) || release.name.starts_with('.') {
+    if !crate::shaders::plain(&release.name) {
         return Err(format!("Плохое имя файла в паке: {}", release.name));
     }
     let path = root.join("files").join(&release.name);
-    if std::fs::metadata(&path).is_ok_and(|m| m.len() == release.size) {
+    // By its SHA-256, not only its size: a damaged or changed file of the same size is fetched again.
+    let kept = std::fs::metadata(&path).is_ok_and(|m| m.len() == release.size)
+        && std::fs::read(&path).is_ok_and(|b| hex(&sha2::Sha256::digest(&b)) == release.sha256);
+    if kept {
         return Ok(path);
     }
     std::fs::create_dir_all(root.join("files")).map_err(|e| e.to_string())?;
@@ -509,7 +516,8 @@ fn place_mods(mods_dir: &Path, files: &[PathBuf]) -> Result<(), String> {
     }
     for (file, name) in files.iter().zip(&names) {
         let target = mods_dir.join(name);
-        if std::fs::metadata(&target).ok().map(|m| m.len()) != std::fs::metadata(file).ok().map(|m| m.len()) {
+        // By content: a new build of a mod may keep its name and size.
+        if std::fs::read(&target).ok() != std::fs::read(file).ok() {
             std::fs::copy(file, &target).map_err(err)?;
         }
     }

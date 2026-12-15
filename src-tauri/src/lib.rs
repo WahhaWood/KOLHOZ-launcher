@@ -38,7 +38,8 @@ fn emitter(app: &AppHandle) -> Emit {
             }
         }
         if matches!(event, "step" | "log") {
-            if let Some(text) = payload.as_str() {
+            // Not the players' chat (private messages too): the log is a file players send around.
+            if let Some(text) = payload.as_str().filter(|t| !t.contains("[CHAT]")) {
                 applog::line(&format!("{event}: {text}"));
             }
         }
@@ -450,12 +451,16 @@ fn wipe_data(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
     #[cfg(windows)]
     {
         // WebView2 holds its folder until we exit: a detached shell removes it a moment later.
+        // By full path, from System32: a program started by name is looked for in the launcher's folder first.
         use std::os::windows::process::CommandExt;
-        let mut script = String::from("ping -n 3 127.0.0.1 >nul");
+        let root = std::env::var_os("SystemRoot").map_or_else(|| std::path::PathBuf::from(r"C:\Windows"), Into::into);
+        let system = root.join("System32");
+        let mut script = format!("\"{}\" -n 3 127.0.0.1 >nul", system.join("PING.EXE").display());
         for dir in &webview {
             script.push_str(&format!(" & rmdir /s /q \"{}\"", dir.display()));
         }
-        let _ = std::process::Command::new("cmd")
+        let _ = std::process::Command::new(system.join("cmd.exe"))
+            .current_dir(&system)
             .args(["/c", &script])
             .creation_flags(0x0800_0000 | 0x0000_0008) // CREATE_NO_WINDOW | DETACHED_PROCESS
             .spawn();

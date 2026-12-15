@@ -27,16 +27,17 @@ fn stamp() -> String {
 }
 
 pub fn line(text: &str) {
-    let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(file()) else { return };
-    let _ = writeln!(f, "{} {}", stamp(), text.replace('\n', " | "));
-}
-
-/// At launcher start: rotates a big log and notes the version and the pack the launcher holds.
-pub fn start() {
     let path = file();
+    // The game's output comes here too: a long session would grow it without end.
     if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX) {
         let _ = std::fs::rename(&path, path.with_extension("log.old"));
     }
+    let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    let _ = writeln!(f, "{} {}", stamp(), text.replace('\n', " | "));
+}
+
+/// At launcher start: notes the version and the pack the launcher holds.
+pub fn start() {
     line(&format!("launcher {} {}", env!("CARGO_PKG_VERSION"), pack_summary()));
 }
 

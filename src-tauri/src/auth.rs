@@ -6,21 +6,40 @@ use crate::config;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Read;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 type Tokens = BTreeMap<String, String>;
 
 fn tokens() -> Tokens {
-    fs::read(config::data_dir().join("auth.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    let file = config::data_dir().join("auth.json");
+    // Launchers up to 0.6.8 left it readable by every user of the computer.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if fs::metadata(&file).is_ok_and(|m| m.permissions().mode() & 0o077 != 0) {
+            let _ = fs::set_permissions(&file, fs::Permissions::from_mode(0o600));
+        }
+    }
+    fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
+/// The tokens let anyone holding them play as these accounts: only this user may read the file.
 fn save(tokens: &Tokens) -> Result<(), String> {
+    use std::io::Write;
     let json = serde_json::to_vec_pretty(tokens).map_err(|e| e.to_string())?;
-    fs::write(config::data_dir().join("auth.json"), json).map_err(|e| e.to_string())
+    let (file, new) = (config::data_dir().join("auth.json"), config::data_dir().join("auth.json.new"));
+    let _ = fs::remove_file(&new);
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
+        .open(&new)
+        .and_then(|mut f| f.write_all(&json))
+        .and_then(|()| fs::rename(&new, &file))
+        .map_err(|e| e.to_string())
 }
 
 /// The token `name` is logged in with here.
@@ -45,15 +64,8 @@ fn base() -> String {
             return url.clone();
         }
     }
-    let saved = config::data_dir().join("auth-endpoint.txt");
     let candidates = endpoints();
-    let url = match candidates.iter().find(|c| alive(c)) {
-        Some(url) => {
-            drop(fs::write(&saved, url));
-            url.clone()
-        }
-        None => candidates[0].clone(),
-    };
+    let url = candidates.iter().find(|c| alive(c)).unwrap_or(&candidates[0]).clone();
     *CACHE.lock().unwrap() = Some((Instant::now(), url.clone()));
     url
 }
@@ -72,8 +84,8 @@ fn endpoints() -> Vec<String> {
         candidates.push(auth);
         candidates.extend(mirrors);
     }
-    let saved = config::data_dir().join("auth-endpoint.txt");
-    candidates.extend(fs::read_to_string(saved).ok().map(|s| s.trim().to_owned()).filter(|s| s.starts_with("https://")));
+    // Up to 0.6.8 the last address that answered was kept here, from an endpoint.json nobody had signed.
+    let _ = fs::remove_file(config::data_dir().join("auth-endpoint.txt"));
     candidates.push(pack.auth);
     candidates.extend(pack.mirrors);
     let mut seen = std::collections::HashSet::new();
@@ -94,19 +106,32 @@ pub fn failed() {
     *CACHE.lock().unwrap() = None;
 }
 
-/// `{"auth": "https://...", "mirrors": ["https://..."]}` from the pack's `endpoint` (GitHub's contents API, raw).
+/// `{"kind": "kolhoz-endpoint", "auth": "https://...", "mirrors": ["https://..."]}` from the pack's `endpoint` (GitHub's
+/// contents API, raw), with `endpoint.json.sig` beside it. The launcher sends passwords and tokens there, so only an
+/// address signed with the release key (KOLHOZ `scripts/publish-endpoint.sh`) is taken.
 fn published() -> Option<(String, Vec<String>)> {
     let endpoint = config::pack().endpoint;
     if endpoint.is_empty() {
         return None;
     }
-    let reply: Value = ureq::get(&endpoint)
-        .timeout(Duration::from_secs(5))
-        .set("Accept", "application/vnd.github.raw+json")
-        .call()
-        .ok()?
-        .into_json()
-        .ok()?;
+    let get = |url: &str| -> Option<String> {
+        let response = ureq::get(url)
+            .timeout(Duration::from_secs(5))
+            .set("Accept", "application/vnd.github.raw+json")
+            .call()
+            .ok()?;
+        let mut text = String::new();
+        response.into_reader().take(1 << 16).read_to_string(&mut text).ok()?;
+        Some(text)
+    };
+    let json = get(&endpoint)?;
+    let sig = get(&format!("{endpoint}.sig"))?;
+    signed_endpoint(json.as_bytes(), &sig, crate::update::KEY)
+}
+
+/// The addresses in `json` when `sig` is `key`'s signature of it as a `kolhoz-endpoint`.
+fn signed_endpoint(json: &[u8], sig: &str, key: &str) -> Option<(String, Vec<String>)> {
+    let reply: Value = crate::update::verify(json, sig, key, "kolhoz-endpoint").ok()?;
     let https = |v: &Value| v.as_str().filter(|u| u.starts_with("https://")).map(str::to_owned);
     let mirrors = reply["mirrors"].as_array().map(|a| a.iter().filter_map(https).collect()).unwrap_or_default();
     Some((https(&reply["auth"])?, mirrors))
@@ -147,19 +172,32 @@ fn machine_id() -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// Read from the registry itself: a `reg.exe` started by name would be looked for first in the launcher's own folder
+/// (often Downloads), where any file of that name would run.
 #[cfg(windows)]
 fn machine_id() -> Option<String> {
-    use std::os::windows::process::CommandExt;
-    let out = std::process::Command::new("reg")
-        .args(["query", r"HKLM\SOFTWARE\Microsoft\Cryptography", "/v", "MachineGuid"])
-        .creation_flags(0x0800_0000)
-        .output()
-        .ok()?;
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .find(|l| l.contains("MachineGuid"))
-        .and_then(|l| l.split_whitespace().last())
-        .map(str::to_owned)
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6464KEY};
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (key, value) = (wide(r"SOFTWARE\Microsoft\Cryptography"), wide("MachineGuid"));
+    let mut buf = [0u16; 128];
+    let mut size = std::mem::size_of_val(&buf) as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    if status != 0 {
+        return None;
+    }
+    let len = (size as usize / 2).min(buf.len());
+    let id = String::from_utf16_lossy(&buf[..len]).trim_end_matches('\0').trim().to_owned();
+    (!id.is_empty()).then_some(id)
 }
 
 /// POSTs to the accounts service; the service's own message on a refusal.
@@ -296,6 +334,45 @@ pub fn logout_others(name: &str) -> Result<u64, String> {
 
 #[cfg(test)]
 mod tests {
+    use base64::Engine;
+
+    #[test]
+    fn only_a_signed_endpoint_is_taken() {
+        use ed25519_dalek::Signer;
+        let b64 = base64::engine::general_purpose::STANDARD;
+        let key = ed25519_dalek::SigningKey::from_bytes(&[7; 32]);
+        let public = b64.encode(key.verifying_key().as_bytes());
+        let sign = |json: &str| b64.encode(key.sign(json.as_bytes()).to_bytes());
+        let json = r#"{"kind":"kolhoz-endpoint","auth":"https://a.example","mirrors":["https://b.example","http://c.example"]}"#;
+        let (auth, mirrors) = super::signed_endpoint(json.as_bytes(), &sign(json), &public).unwrap();
+        assert_eq!((auth.as_str(), mirrors), ("https://a.example", vec!["https://b.example".to_string()]));
+        let changed = json.replace("a.example", "evil.example");
+        assert!(super::signed_endpoint(changed.as_bytes(), &sign(json), &public).is_none());
+        assert!(super::signed_endpoint(json.as_bytes(), &sign(json), crate::update::KEY).is_none(), "another key");
+        let unsigned_kind = r#"{"auth":"https://a.example"}"#;
+        assert!(super::signed_endpoint(unsigned_kind.as_bytes(), &sign(unsigned_kind), &public).is_none());
+        let pack = r#"{"kind":"kolhoz-pack","auth":"https://a.example"}"#;
+        assert!(super::signed_endpoint(pack.as_bytes(), &sign(pack), &public).is_none(), "a pack is no endpoint");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tokens_are_only_the_user_s() {
+        use std::os::unix::fs::PermissionsExt;
+        let _guard = crate::tests::TEST_LOCK.lock().unwrap();
+        let home = std::env::temp_dir().join(format!("kolhoz-tokens-{}", std::process::id()));
+        std::env::set_var("KOLHOZ_HOME", &home);
+        let file = home.join("auth.json");
+        let mode = || std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        super::save(&[("A".to_string(), "t".to_string())].into()).unwrap();
+        assert_eq!(mode(), 0o600);
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(super::token("A").as_deref(), Some("t"));
+        assert_eq!(mode(), 0o600, "an old readable file is closed");
+        let _ = std::fs::remove_dir_all(home);
+        std::env::remove_var("KOLHOZ_HOME");
+    }
+
     /// The published address is the live service's: `cargo test -- --ignored endpoint_is_the_live_service`.
     #[test]
     #[ignore]

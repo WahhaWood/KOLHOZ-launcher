@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// The KOLHOZ release key (horizon-cli/crates/horizon-release-sign/release-keys.txt).
-const KEY: &str = "/zyCdZeMkjIGoA/wHB2QWJ2MRoJtgCbBARgTLXoM6JM=";
+pub(crate) const KEY: &str = "/zyCdZeMkjIGoA/wHB2QWJ2MRoJtgCbBARgTLXoM6JM=";
 const KIND: &str = "kolhoz-launcher";
 const PACK_KIND: &str = "kolhoz-pack";
 pub const PLATFORM: &str = if cfg!(windows) { "windows-x86_64" } else { "linux-x86_64" };
@@ -277,7 +277,7 @@ fn replace(target: &Path, new: &Path) -> Result<(), String> {
 }
 
 /// The manifest, if `sig` (base64) is `key`'s signature of exactly these bytes and its `kind` is this one.
-fn verify<T: DeserializeOwned>(json: &[u8], sig: &str, key: &str, kind: &str) -> Result<T, String> {
+pub(crate) fn verify<T: DeserializeOwned>(json: &[u8], sig: &str, key: &str, kind: &str) -> Result<T, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
     let bad = || "Подпись обновления не сходится".to_string();
     let key: [u8; 32] = b64.decode(key).ok().and_then(|k| k.try_into().ok()).ok_or_else(bad)?;

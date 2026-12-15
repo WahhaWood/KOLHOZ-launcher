@@ -145,8 +145,9 @@ pub fn add(name: &str, bytes: &[u8]) -> Result<(), String> {
     add_pack("shader", name, bytes).map(|_| ())
 }
 
+/// A file name and nothing more. `:` too: on Windows `C:x` leaves the folder and `x:y` is a stream of another file.
 pub(crate) fn plain(name: &str) -> bool {
-    !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\'])
+    !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\', ':'])
 }
 
 /// What a `.zip` holds: a shader pack (a `shaders/` folder) or a resource pack (`pack.mcmeta` at the top).
@@ -215,6 +216,14 @@ pub(crate) mod tests {
             out.write_all(br#"{"pack":{"description":"Test pack"}}"#).unwrap();
         }
         out.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn plain_names_stay_in_the_folder() {
+        assert!(plain("pack.zip") && plain("Мой мод 1.2.jar"));
+        for bad in ["", ".hidden", "../x", "a/b", "a\\b", "C:x.zip", "a.jar:stream"] {
+            assert!(!plain(bad), "{bad}");
+        }
     }
 
     #[test]
