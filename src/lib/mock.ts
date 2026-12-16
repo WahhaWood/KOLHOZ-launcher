@@ -9,16 +9,6 @@ const params = new URLSearchParams(location.search)
 if (params.has('shot')) new Image().src = '/__slow'
 // `?click` presses the main button, to look at the busy states.
 if (params.has('click')) setTimeout(() => document.querySelector<HTMLElement>('.play')?.click(), 700)
-// `?manage` opens the account management dialog.
-if (params.has('manage')) {
-  setTimeout(() => {
-    document.querySelector<HTMLElement>('.acc-btn')?.click()
-    setTimeout(() => {
-      const btn = [...document.querySelectorAll<HTMLElement>('.menu-link')].find((b) => b.textContent?.includes('Управление аккаунтом'))
-      btn?.click()
-    }, 150)
-  }, 700)
-}
 
 // The real default skins the launcher bundles.
 const bundled = import.meta.glob<string>('../../src-tauri/skins/*.png', { eager: true, query: '?url', import: 'default' })
@@ -265,13 +255,10 @@ const commands: Record<string, (args: any) => unknown> = {
   async play() {
     for (const step of ['Скачиваю игру', 'Скачиваю моды', 'Вхожу на сервер']) {
       emit('step', step)
-      const ticks = params.has('busy') && step === 'Скачиваю игру' ? 12 : 5
-      for (let i = 1; i <= ticks; i++) {
-        emit('log', `${step}: ${Math.round((i / ticks) * 100)}%`)
-        if (step !== 'Вхожу на сервер') {
-          emit('progress', { done: (step === 'Скачиваю игру' ? 680 + i * 7.5 : 1400 + i * 10) * 1e6, total: 1_712_000_000 })
-        }
-        await wait(params.has('busy') && i === ticks ? 1e9 : 500)
+      for (let i = 1; i <= 5; i++) {
+        emit('log', `${step}: ${i * 20}%`)
+        if (step !== 'Вхожу на сервер') emit('progress', { done: (step === 'Скачиваю игру' ? 40 + i * 30 : 190 + i * 10) * 2e6, total: 486_000_000 })
+        await wait(params.has('busy') ? 1e9 : 300)
       }
       if (step === 'Скачиваю моды') emit('progress', null)
     }
@@ -283,7 +270,7 @@ const commands: Record<string, (args: any) => unknown> = {
   },
   server_status: () => {
     if (params.has('offline')) throw 'Connection refused'
-    return { online: 3, max: 20, version: 'Horizon 26.3', ping_ms: 24, players: ['Wahha', 'Steve', 'Alex'] }
+    return { online: 3, max: 20, version: '26.4', ping_ms: 24, players: ['Wahha', 'Steve', 'Alex'] }
   },
   // `?news` opens the window with an unread item.
   news_get: () => [
@@ -317,7 +304,7 @@ const commands: Record<string, (args: any) => unknown> = {
   skins_select: (a) => void (library.active = a.id),
   skins_set_model: (a) => void (library.saved.find((s) => s.id === a.id)!.model = a.model),
   skins_players: () => ({ Alex: { ...library.defaults[1], name: 'Alex' } }),
-  update_check: () => (params.has('update') ? { version: '0.1.1', size: 37_600_000 } : null),
+  update_check: () => (params.has('update') ? { version: '0.6.8', size: 6_300_000 } : null),
   async update_install() {
     for (let p = 0; p <= 100; p += 5) {
       emit('update-progress', p)
@@ -352,18 +339,6 @@ const commands: Record<string, (args: any) => unknown> = {
   modrinth_search: (a) => {
     const base = shaders[0]
     const icons = [shaders[5], shaders[2], shaders[0], shaders[1], shaders[4]]
-    if (a.kind === 'mod') {
-      const mods = [
-        { id: 'lambdynamiclights', name: 'LambDynamicLights', authors: ['LambdAurora'], summary: 'Динамический свет от факелов, фонарей и светящихся предметов в руках', categories: ['utility', 'decoration'], downloads: 12_400_000, file: 'lambdynamiclights.jar', enabled: true },
-        { id: 'zoomify', name: 'Zoomify', authors: ['isXander'], summary: 'Плавное приближение камеры на горячую клавишу с настройками', categories: ['utility'], downloads: 8_900_000, file: null, enabled: false },
-        { id: 'appleskin', name: 'AppleSkin', authors: ['squeek502'], summary: 'Показывает сытость и насыщение от еды прямо на шкале голода', categories: ['food', 'utility'], downloads: 21_300_000, file: null, enabled: false },
-        { id: 'modmenu', name: 'Mod Menu', authors: ['Prospector'], summary: 'Удобное меню установленных модов и их настроек прямо в игре', categories: ['management'], downloads: 34_500_000, file: null, enabled: false },
-        { id: 'jade', name: 'Jade', authors: ['Snownee'], summary: 'Подсказка сверху экрана с названием блока, моба и его здоровьем', categories: ['utility'], downloads: 18_700_000, file: null, enabled: false },
-      ]
-      return mods
-        .filter((m) => m.name.toLowerCase().includes(a.query.toLowerCase()))
-        .map((m, i) => ({ ...base, id: m.id, name: m.name, authors: m.authors, summary: m.summary, description: m.summary, icon: icons[i].icon, screenshots: [], categories: m.categories, downloads: m.downloads, file: m.file, installed_version: m.file ? '1.0.0' : null, enabled: m.enabled, local: false, modrinth: true, license: 'MIT' }))
-    }
     return ['Complementary Reimagined', 'BSL Shaders', 'Rethinking Voxels', 'MakeUp - Ultra Fast', 'Photon']
       .filter((n) => n.toLowerCase().includes(a.query.toLowerCase()))
       .map((n, i) => ({ ...base, id: n.toLowerCase().replace(/\W+/g, '-'), name: n, summary: 'Шейдер с Modrinth', description: 'Шейдер с Modrinth', icon: icons[i].icon, screenshots: [], categories: ['iris', 'optifine'], downloads: 5e6 / (i + 1), file: null, installed_version: null, enabled: false, local: false, license: 'LicenseRef-Custom' }))
