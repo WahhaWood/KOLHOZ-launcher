@@ -14,3 +14,7 @@ Public repo. Tauri 2 desktop launcher: Svelte 5 + TypeScript UI, Rust backend. W
 ## Rules
 - Public repo: no secrets, internal hosts or personal data in code, commits or docs.
 - Releases and signing only on request.
+
+## Git
+- Base branch: `fabric-26.4`. Work on `agent/<slug>`, auto-push every verified step, merge into the base only on request (global rules).
+- `horizon-26.3` is the legacy Horizon line: do not touch it.
