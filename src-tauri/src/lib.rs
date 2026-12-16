@@ -249,7 +249,13 @@ fn update_install(app: AppHandle, tasks: State<Tasks>) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn server_status() -> Result<ping::ServerStatus, String> {
-    ping::ping(&config::Settings::load().server())
+    let settings = config::Settings::load();
+    if settings.picks_route() {
+        let (_, status) = ping::auto(&config::pack())?;
+        Ok(status)
+    } else {
+        ping::ping(&settings.server())
+    }
 }
 
 #[tauri::command]

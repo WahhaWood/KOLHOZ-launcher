@@ -171,8 +171,11 @@ pub struct Settings {
 #[derive(Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConnectionRoute {
+    /// The fastest reachable route: the launcher pings both and picks one; `pack.server` is the fallback.
+    /// Serialized as `pack` for settings saved by older versions.
     #[default]
-    Pack,
+    #[serde(rename = "pack", alias = "auto")]
+    Auto,
     Direct,
     Proxy,
 }
@@ -181,7 +184,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             server: String::new(),
-            connection_route: ConnectionRoute::Pack,
+            connection_route: ConnectionRoute::Auto,
             while_playing: "minimize".into(),
             game_args: String::new(),
             accent: "violet".into(),
@@ -210,10 +213,15 @@ impl Settings {
         }
         let pack = pack();
         match self.connection_route {
-            ConnectionRoute::Pack => pack.server,
+            ConnectionRoute::Auto => pack.server,
             ConnectionRoute::Direct => pack.direct_server,
             ConnectionRoute::Proxy => pack.proxy_server,
         }
+    }
+
+    /// Whether the address is chosen by pinging both routes rather than set by the player.
+    pub fn picks_route(&self) -> bool {
+        self.server.trim().is_empty() && matches!(self.connection_route, ConnectionRoute::Auto)
     }
 }
 
@@ -224,13 +232,21 @@ mod tests {
     #[test]
     fn connection_route_preserves_existing_settings() {
         let legacy: Settings = serde_json::from_str(r#"{"server":"  localhost:25565  "}"#).unwrap();
-        assert!(matches!(legacy.connection_route, ConnectionRoute::Pack));
+        assert!(matches!(legacy.connection_route, ConnectionRoute::Auto));
         assert_eq!(legacy.server(), "localhost:25565");
+        assert!(!legacy.picks_route());
+
+        let auto: Settings = serde_json::from_str(r#"{"connection_route":"pack"}"#).unwrap();
+        assert!(auto.picks_route());
+        assert_eq!(auto.server(), "193.84.3.56:25565");
+        assert!(serde_json::to_string(&auto).unwrap().contains(r#""connection_route":"pack""#));
 
         let direct: Settings = serde_json::from_str(r#"{"connection_route":"direct"}"#).unwrap();
         assert_eq!(direct.server(), "5.231.254.99:25565");
+        assert!(!direct.picks_route());
 
         let proxy: Settings = serde_json::from_str(r#"{"connection_route":"proxy"}"#).unwrap();
         assert_eq!(proxy.server(), "193.84.3.56:25565");
+        assert!(!proxy.picks_route());
     }
 }

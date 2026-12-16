@@ -616,7 +616,22 @@ pub fn play(ready: Ready, name: &str, slot: &Slot, emit: &Emit) -> Result<(), St
     if !jvm_args.iter().any(|a| a.starts_with("-Xmx")) {
         jvm_args.push("-Xmx4G".into());
     }
-    let server = settings.server();
+    let server = if settings.picks_route() {
+        match crate::ping::auto(&crate::config::pack()) {
+            Ok((address, status)) => {
+                let ping = status.ping_ms.map(|ms| format!(", {ms} мс")).unwrap_or_default();
+                emit("log", Value::String(format!("Маршрут: {address}{ping}")));
+                address
+            }
+            Err(e) => {
+                let fallback = settings.server();
+                emit("log", Value::String(format!("Не удалось выбрать маршрут ({e}), подключаюсь к {fallback}")));
+                fallback
+            }
+        }
+    } else {
+        settings.server()
+    };
     let launch = Launch {
         name: &name,
         uuid: &uuid,
